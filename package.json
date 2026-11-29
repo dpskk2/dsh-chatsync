@@ -28,9 +28,12 @@
   "files": [
     "lib",
     "locale/*.json",
+    "locale/messages/*.json",
     "icon.png",
     "cordis.patch.yml",
     "README.md",
+    "README.ru.md",
+    "README.zh.md",
     "LICENSE",
     "CHANGELOG.md",
     "scripts/restart-dsh-desktop.ps1",

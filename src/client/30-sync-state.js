@@ -2,7 +2,7 @@
 function fmtElapsed(ms) {
   const s = Math.max(0, Math.round(ms / 100) / 10);
   if (s < 60) return (s % 1 === 0 ? String(s) : s.toFixed(1)) + 's';
-  return Math.floor(s / 60) + ' 分 ' + Math.round(s % 60) + ' 秒';
+  return translate('time.minutesSeconds', { minutes: Math.floor(s / 60), seconds: Math.round(s % 60) });
 }
 function fmtSpeed(bps) {
   if (!bps && bps !== 0) return '';
@@ -31,13 +31,13 @@ function ElapsedText(props) {
 function TransferLine(props) {
   const t = props.t;
   if (!t) return null;
-  const dir = t.op === 'push' ? '上传' : '下载';
+  const dir = t.op === 'push' ? translate('transfer.push') : translate('transfer.fetch');
   const parts = [];
   if (t.label) parts.push(t.label + ':');
   if (t.size != null) parts.push(dir + ' ' + fmtBytes(t.size));
   if (t.speed != null) parts.push(fmtSpeed(t.speed));
   if (t.pct != null) parts.push(t.pct + '%');
-  if (t.done != null && t.total != null) parts.push(t.done + ' / ' + t.total + ' 个数据对象');
+  if (t.done != null && t.total != null) parts.push(translate('transfer.objects', { done: t.done, total: t.total }));
   const bar =
     t.pct != null
       ? e(
@@ -45,7 +45,7 @@ function TransferLine(props) {
           {
             className: 'dss-bar',
             role: 'progressbar',
-            'aria-label': dir + '进度（当前步骤）',
+            'aria-label': translate('transfer.progressAria', { dir }),
             'aria-valuemin': 0,
             'aria-valuemax': 100,
             'aria-valuenow': Math.max(0, Math.min(100, t.pct)),
@@ -84,13 +84,13 @@ function useSync() {
   const refresh = useCallback(() => {
     return API.status()
       .then(d => {
-        if (!d || !d.ok) throw new Error((d && d.error) || '无法读取同步状态');
+        if (!d || !d.ok) throw new Error((d && d.error) || translate('error.readStatus'));
         const notice = syncMessagePresentation(d.lastMessage, d.lastOk, d.lastDetail);
         setStatus(notice.current ? { ...d, lastOk: true } : d);
         setStatusError('');
         setReview(d.lastDetail?.needsReview && !d.lastDetail.privacy ? d.lastDetail.review : null);
       })
-      .catch(err => setStatusError('无法读取同步状态：' + (err.message || String(err))));
+      .catch(err => setStatusError(translate('error.readStatusDetail', { error: err.message || String(err) })));
   }, []);
   const run = useCallback(
     async (approval, expectedConnection) => {
@@ -104,7 +104,7 @@ function useSync() {
         const d = await API.run(approval, expectedConnection);
         setReview(d?.detail?.needsReview && !d.detail.privacy ? d.detail.review : null);
         if (!d?.ok && !d?.detail) {
-          setRunError({ message: d?.error || '无法启动同步', startedAt: runStartedAt.current });
+          setRunError({ message: d?.error || translate('error.startSync'), startedAt: runStartedAt.current });
         }
         return d;
       } catch (err) {
@@ -141,7 +141,7 @@ function useSync() {
   // while this slot is starting a run, time it from the click instead of that old start.
   const current =
     busy && !(progress && progress.running)
-      ? { running: true, stage: 'prepare', label: '准备同步…', startedAt: runStartedAt.current }
+      ? { running: true, stage: 'prepare', label: translate('section.preparing'), startedAt: runStartedAt.current }
       : progress;
   return {
     busy: busy || Boolean(progress && progress.running),

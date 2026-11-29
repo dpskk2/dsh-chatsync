@@ -5,17 +5,23 @@ try {
 } catch {
   /* older hosts keep readable text */
 }
-const recoveryMarkdownLabels = {
-  code: {
-    copyLabel: '复制',
-    copiedLabel: '已复制',
-    toolbarLabels: { codeLabel: '代码', wrapLabel: '自动换行', unwrapLabel: '取消换行' },
-  },
-  footnotes: '脚注',
-};
+function recoveryMarkdownLabels() {
+  return {
+    code: {
+      copyLabel: translate('readable.copy'),
+      copiedLabel: translate('readable.copied'),
+      toolbarLabels: {
+        codeLabel: translate('readable.code'),
+        wrapLabel: translate('readable.wrap'),
+        unwrapLabel: translate('readable.unwrap'),
+      },
+    },
+    footnotes: translate('readable.footnotes'),
+  };
+}
 function RecoveryMarkdown({ text }) {
   if (recoveryUi.MarkdownText)
-    return e(recoveryUi.MarkdownText, { text, streaming: false, labels: recoveryMarkdownLabels });
+    return e(recoveryUi.MarkdownText, { text, streaming: false, labels: recoveryMarkdownLabels() });
   return e('div', { className: 'dss-readable-text' }, text);
 }
 
@@ -28,7 +34,9 @@ function recoveryMessage(message, difference, key) {
         'dss-message dss-message-' +
         message.role +
         (difference ? ' dss-message-different dss-message-diff-' + difference : ''),
-      'aria-label': (message.role === 'user' ? '用户消息' : '助手回复') + (difference ? '（与另一版本不同）' : ''),
+      'aria-label':
+        (message.role === 'user' ? translate('readable.userMessage') : translate('readable.assistantReply')) +
+        (difference ? translate('readable.differs') : ''),
     },
     e(
       'div',
@@ -52,21 +60,22 @@ function recoveryMessage(message, difference, key) {
 
 function RecoveryReadableVersion({ value, onMore, loading }) {
   const presentation = value.presentation;
-  if (value.missing || presentation?.kind === 'missing') return e('p', { className: 'dss-desc' }, '此版本没有文件');
+  if (value.missing || presentation?.kind === 'missing')
+    return e('p', { className: 'dss-desc' }, translate('readable.noFile'));
   if (!presentation)
-    return e('div', { className: 'dss-readable-text' }, value.text || value.hint || '此文件暂不支持预览');
+    return e('div', { className: 'dss-readable-text' }, value.text || value.hint || translate('readable.noPreview'));
   if (presentation.kind === 'conversation')
     return e(
       'div',
-      { className: 'dss-transcript', 'aria-label': '会话预览' },
+      { className: 'dss-transcript', 'aria-label': translate('readable.conversation') },
       presentation.messages.map((message, index) => recoveryMessage(message, false, message.id + ':' + index)),
-      !presentation.total ? e('p', { className: 'dss-desc' }, '这份记录中没有用户消息或助手回复。') : null,
-      presentation.incomplete ? e('p', { className: 'dss-err' }, '部分记录无法读取，预览不完整。') : null,
+      !presentation.total ? e('p', { className: 'dss-desc' }, translate('readable.noMessages')) : null,
+      presentation.incomplete ? e('p', { className: 'dss-err' }, translate('readable.incomplete')) : null,
       presentation.hasMore
         ? e(
             'button',
             { type: 'button', className: 'dss-pill', disabled: loading, onClick: onMore },
-            loading ? '正在读取…' : '继续显示对话',
+            loading ? translate('readable.reading') : translate('readable.more'),
           )
         : null,
     );
@@ -93,10 +102,10 @@ function RecoveryReadableVersion({ value, onMore, loading }) {
           { key: project.id },
           e('strong', null, project.title),
           e('div', null, project.location),
-          e('div', { className: 'dss-desc' }, project.sessions + ' 个会话'),
+          e('div', { className: 'dss-desc' }, translate('readable.sessions', { count: project.sessions })),
         ),
       ),
-      e('p', { className: 'dss-desc' }, '已归档 ' + presentation.archived + ' 个会话'),
+      e('p', { className: 'dss-desc' }, translate('readable.archived', { count: presentation.archived })),
     );
   if (presentation.kind === 'image')
     return e(
@@ -120,7 +129,7 @@ function RecoveryReadableVersion({ value, onMore, loading }) {
     presentation.kind === 'markdown'
       ? e(RecoveryMarkdown, { text: presentation.text })
       : e('pre', { className: 'dss-readable-text' }, presentation.text),
-    presentation.truncated ? e('p', { className: 'dss-desc' }, '文件较长，预览仅显示部分内容。') : null,
+    presentation.truncated ? e('p', { className: 'dss-desc' }, translate('readable.truncated')) : null,
   );
 }
 
@@ -150,14 +159,12 @@ function RecoveryTranscriptComparison({ local, remote, headings, onMore, loading
       ? e(
           'div',
           { role: 'status' },
-          comparison.limited
-            ? '对话较长，仅按顺序显示。请在原始记录中查看差异。'
-            : '部分消息无法读取，差异可能不完整。',
+          comparison.limited ? translate('readable.longTranscript') : translate('readable.diffIncomplete'),
         )
       : null,
     e(
       'div',
-      { className: 'dss-transcript-scroll', tabIndex: 0, 'aria-label': '本机与云端会话同步滚动比较' },
+      { className: 'dss-transcript-scroll', tabIndex: 0, 'aria-label': translate('readable.scrollCompare') },
       e(
         'div',
         { className: 'dss-transcript-grid' },
@@ -173,15 +180,23 @@ function RecoveryTranscriptComparison({ local, remote, headings, onMore, loading
           }),
         ),
       ),
-      !rows.length && !hasMore ? e('p', null, '没有可预览的用户消息或助手回复。') : null,
+      !rows.length && !hasMore ? e('p', null, translate('readable.noPreviewRows')) : null,
       hasMore && !comparison.clipped
-        ? pill(loading ? '正在读取…' : '继续显示对话', () => onMore(), { disabled: loading })
+        ? pill(loading ? translate('readable.reading') : translate('readable.more'), () => onMore(), {
+            disabled: loading,
+          })
         : null,
     ),
   );
 }
 
-function RecoveryReadableComparison({ preview, record, onMore, loading, headings = ['本机版本', '云端版本'] }) {
+function RecoveryReadableComparison({
+  preview,
+  record,
+  onMore,
+  loading,
+  headings = [translate('readable.local'), translate('readable.remote')],
+}) {
   const single =
     record?.reason === 'local-project-unavailable' &&
     record.versions?.local?.sha256 &&
@@ -197,7 +212,11 @@ function RecoveryReadableComparison({ preview, record, onMore, loading, headings
       e(
         'section',
         { key: side, className: 'dss-readable-side' },
-        e('div', { className: 'dss-readable-heading' }, single ? '迁移前的会话' : headings[side === 'local' ? 0 : 1]),
+        e(
+          'div',
+          { className: 'dss-readable-heading' },
+          single ? translate('readable.migrated') : headings[side === 'local' ? 0 : 1],
+        ),
         e(
           'div',
           { className: 'dss-readable-scroll', tabIndex: 0 },

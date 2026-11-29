@@ -38,4 +38,4 @@ ChatSync — плагин синхронизации для [DeepSeek Harness (D
 - **Конфликты бесед.** Если два компьютера добавили сообщения в одну беседу, сравните версии рядом, сохраните обе или оставьте текущую. Сохранённую беседу записывает DSH с проверкой принадлежности проекту; при ошибке регистрации повторите попытку. Отброшенные версии остаются в **Исторических резервных копиях конфликтов**.
 - **Хранилище и восстановление.** Откройте **Управление хранилищем**, чтобы увидеть репозиторий синхронизации, локальное хранилище и оригиналы, сохранённые перед синхронизацией.
 
-[Настройка и восстановление](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/configuration.md) · [Локальное хранилище](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/local-storage.md) · [Сообщить о проблеме](https://github.com/dpskk2/dsh-chatsync/issues)
+[Настройка и восстановление](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/configuration.md) · [Локальное хранилище](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/local-storage.md) · [Руководство по локализации](docs/i18n.md) · [Сообщить о проблеме](https://github.com/dpskk2/dsh-chatsync/issues)

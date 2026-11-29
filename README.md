@@ -38,4 +38,4 @@ Each kind can be selected separately. Model keys, proxies and local path setting
 - **Handle conversation conflicts.** When two computers both add messages to one conversation, compare the versions side by side, keep both, or keep the current one. A saved conversation is written by DSH with its project assignment checked; retry if project registration fails. Discarded versions remain under **Historical conflict backups**.
 - **Review storage and recovery.** Open **Manage storage** to see the sync repository, local storage and originals kept before sync.
 
-[Configuration and recovery](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/configuration.md) · [Local storage](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/local-storage.md) · [Report an issue](https://github.com/dpskk2/dsh-chatsync/issues)
+[Configuration and recovery](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/configuration.md) · [Local storage](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/local-storage.md) · [Localization guide](docs/i18n.md) · [Report an issue](https://github.com/dpskk2/dsh-chatsync/issues)

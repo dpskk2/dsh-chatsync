@@ -42,4 +42,4 @@ ChatSync 是 [DeepSeek Harness(DSH)](https://github.com/deepseek-ai/deepseek-har
 - **处理会话冲突。** 两台电脑各自向同一会话新增消息时，可并排查看差异、保留两个版本，或只保留当前版本。另存的会话由 DSH 写入并核对项目归属，项目登记失败时可以重试。舍弃的版本可在「历史冲突会话备份」中查看。
 - **查看存储与恢复记录。** 在「管理存储」查看同步仓库、本机存储和同步前留存的原件。
 
-[配置与恢复](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/configuration.md) · [本机存储](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/local-storage.md) · [反馈问题](https://github.com/dpskk2/dsh-chatsync/issues)
+[配置与恢复](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/configuration.md) · [本机存储](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/local-storage.md) · [界面文案与语言](docs/i18n.md) · [反馈问题](https://github.com/dpskk2/dsh-chatsync/issues)

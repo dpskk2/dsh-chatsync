@@ -30,7 +30,7 @@ Requires **DSH 0.2.0-rc.1 or newer** and **Git**. Supports DSH Web and the Windo
 | Project files | Documents, code and other files in project folders, with a per-computer save location |
 | Instructions and skills (experimental) | Optionally sync the global `AGENTS.md` and `skills/` folder |
 
-Each kind can be selected separately. Model keys, proxies and local path settings stay on each computer. When Windows and macOS share a repository, the original working folder of a conversation may affect opening or continuing it. [Full sync scope](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/sync-content.md) · [Cross-system migration](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/getting-started.md#4-换台电脑接着使用)
+Each kind can be selected separately. Model keys, proxies and local path settings stay on each computer. When Windows and macOS share a repository, the original working folder of a conversation may affect opening or continuing it. [What exactly is synced](docs/what-is-synced.md) · [Full sync scope (Chinese)](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/sync-content.md) · [Cross-system migration](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/getting-started.md#4-换台电脑接着使用)
 
 ## Everyday use
 

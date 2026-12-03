@@ -40,6 +40,8 @@
     "docs/README.md",
     "docs/getting-started.md",
     "docs/configuration.md",
+    "docs/what-is-synced.md",
+    "docs/what-is-synced.ru.md",
     "docs/dsh-file-catalog.md",
     "docs/sync-content.md",
     "docs/data-repair-0.20.1.md",

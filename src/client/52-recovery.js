@@ -1,4 +1,8 @@
-function RecoveryComparison({ preview, record, headings = ['本机版本', '云端版本'] }) {
+function RecoveryComparison({
+  preview,
+  record,
+  headings = [translate('rec.localVersion'), translate('rec.remoteVersion')],
+}) {
   const single =
     record?.reason === 'local-project-unavailable' &&
     preview.local.sha256 &&
@@ -46,20 +50,20 @@ function RecoveryComparison({ preview, record, headings = ['本机版本', '云�
         'span',
         { role: 'status' },
         !textual
-          ? '此文件不能进行文本差异比较'
+          ? translate('rec.noTextDiff')
           : comparison.limited
-            ? '大文件 · 按行查看'
+            ? translate('rec.largeByLine')
             : changes.length
-              ? '已加载内容中有 ' + changes.length + ' 处差异'
+              ? translate('rec.diffCount', { count: changes.length })
               : !!preview.local.missing !== !!preview.remote.missing
-                ? '一侧不存在文件；请结合原件状态查看'
+                ? translate('rec.oneSideMissing')
                 : partial
-                  ? '已加载部分相同；完整原件尚未比较'
+                  ? translate('rec.loadedSame')
                   : original(preview.local) !== original(preview.remote)
-                    ? '仅空行或排版空白不同'
+                    ? translate('rec.whitespaceOnly')
                     : single
-                      ? '保存的会话原件'
-                      : '两边内容相同',
+                      ? translate('rec.savedOriginals')
+                      : translate('rec.same'),
       ),
       textual
         ? e(
@@ -73,25 +77,25 @@ function RecoveryComparison({ preview, record, headings = ['本机版本', '云�
                 setActive(-1);
               },
             }),
-            '忽略空行和 JSON 排版空白',
+            translate('rec.ignoreWhitespace'),
           )
         : null,
       changes.length
         ? e(
             'div',
             { className: 'dss-diff-actions' },
-            e('button', { type: 'button', className: 'dss-pill', onClick: () => jump(-1) }, '上一处差异'),
-            e('button', { type: 'button', className: 'dss-pill', onClick: () => jump(1) }, '下一处差异'),
+            e('button', { type: 'button', className: 'dss-pill', onClick: () => jump(-1) }, translate('rec.prevDiff')),
+            e('button', { type: 'button', className: 'dss-pill', onClick: () => jump(1) }, translate('rec.nextDiff')),
           )
         : null,
     ),
-    comparison.limited ? e('div', { className: 'dss-tip', role: 'status' }, '大文件仅按行号展示，未计算差异。') : null,
-    partial ? e('div', { className: 'dss-tip', role: 'status' }, '预览已截断，仅显示部分内容。') : null,
+    comparison.limited ? e('div', { className: 'dss-tip', role: 'status' }, translate('rec.largeLineOnly')) : null,
+    partial ? e('div', { className: 'dss-tip', role: 'status' }, translate('rec.previewTruncated')) : null,
     e(
       'div',
       {
         className: 'dss-diff-grid',
-        'aria-label': single ? '迁移前的会话原件' : '双方原件同步滚动比较',
+        'aria-label': single ? translate('rec.migratedOriginal') : translate('rec.scrollBoth'),
         style: single ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined,
       },
       (single ? [0] : [0, 1]).map(side => {
@@ -102,15 +106,15 @@ function RecoveryComparison({ preview, record, headings = ['本机版本', '云�
           e(
             'div',
             { className: 'dss-diff-title' },
-            single ? '迁移前的会话' : headings[side],
-            value.missing ? ' · 此版本没有文件' : '',
+            single ? translate('rec.migratedConversation') : headings[side],
+            value.missing ? translate('rec.versionNoFile') : '',
           ),
           e(
             'div',
             {
               className: 'dss-diff-pane',
               tabIndex: 0,
-              'aria-label': side ? '云端原件内容' : '本机原件内容',
+              'aria-label': side ? translate('rec.remoteOriginal') : translate('rec.localOriginal'),
               ref: node => {
                 panes.current[side] = node;
               },
@@ -121,10 +125,10 @@ function RecoveryComparison({ preview, record, headings = ['本机版本', '云�
                   'div',
                   { className: 'dss-guide' },
                   value.missing
-                    ? '此版本不存在文件'
+                    ? translate('rec.versionMissing')
                     : value.binary
-                      ? value.hint || '此文件不支持文本预览'
-                      : '另一侧不支持文本预览',
+                      ? value.hint || translate('rec.noTextPreview')
+                      : translate('rec.otherNoTextPreview'),
                 )
               : e(
                   'div',
@@ -161,14 +165,23 @@ function RecoveryDialog({ record, preview, onClose, onMore, loading, headings, l
   const [raw, setRaw] = useState(false);
   const { name, location } = recoveryFileInfo(record);
   const project = preview.sessionImport?.sourceProject;
-  const note = record.sessionConflict ? (project ? '项目「' + project.title + '」' : null) : location;
+  const note = record.sessionConflict
+    ? project
+      ? translate('rec.project', { title: project.title })
+      : null
+    : location;
   const tools = e(
     'div',
     { className: 'dss-diff-actions' },
-    pill(raw ? (preview.local.presentation?.kind === 'conversation' ? '会话预览' : '返回预览') : '原始记录', () =>
-      setRaw(value => !value),
+    pill(
+      raw
+        ? preview.local.presentation?.kind === 'conversation'
+          ? translate('rec.conversationPreview')
+          : translate('rec.backPreview')
+        : translate('rec.rawRecord'),
+      () => setRaw(value => !value),
     ),
-    pill(page ? '返回同步' : '关闭', onClose, { disabled: locked }),
+    pill(page ? translate('rec.backSync') : translate('rec.close'), onClose, { disabled: locked }),
   );
   const comparison = raw
     ? e(RecoveryComparison, { preview, record, headings })
@@ -223,9 +236,9 @@ function RecoveryItem({
       if (!result.ok) throw new Error(result.error);
       const expanded = { ...preview };
       for (const key of sides) {
-        if (result[key].sha256 !== preview[key].sha256) throw new Error('原件已变化，请重新打开');
+        if (result[key].sha256 !== preview[key].sha256) throw new Error(translate('rec.changedReopen'));
         const next = result[key].presentation;
-        if (next?.kind !== 'conversation') throw new Error('暂时无法继续读取对话');
+        if (next?.kind !== 'conversation') throw new Error(translate('rec.cannotContinue'));
         expanded[key] = {
           ...result[key],
           presentation: { ...next, messages: [...preview[key].presentation.messages, ...next.messages] },
@@ -271,11 +284,10 @@ function RecoveryItem({
     if (!preview || loading || busy) return;
     if (
       !window.confirm(
-        '将项目文件「' +
-          record.path +
-          '」恢复为' +
-          (side === 'remote' ? '云端' : '当时本机') +
-          '版本？当前文件会先备份，此修改会在下次同步时上传。',
+        translate('rec.restoreFile', {
+          title: record.path,
+          side: translate(side === 'remote' ? 'rec.sideCloud' : 'rec.sideLocalThen'),
+        }),
       )
     )
       return;
@@ -283,7 +295,7 @@ function RecoveryItem({
     try {
       const d = await API.recoveryRestore(record.id, side, preview.currentHash);
       if (!d.ok) throw new Error(d.error);
-      setMessage('已恢复，原版本已备份。');
+      setMessage(translate('rec.restored'));
       setPreview(null);
       onRestored();
     } catch (err) {
@@ -300,8 +312,10 @@ function RecoveryItem({
   const history = archived ?? record.category === 'history';
   const actionsFinished = completed || (record.sessionConflict && archived === true);
   const headings = record.conflictResolution
-    ? ['local', 'remote'].map(side => (record.conflictResolution.kept === side ? '保留的版本' : '舍弃的版本'))
-    : ['本机版本', '云端版本'];
+    ? ['local', 'remote'].map(side =>
+        record.conflictResolution.kept === side ? translate('rec.keptVersion') : translate('rec.discardedVersion'),
+      )
+    : [translate('rec.localVersion'), translate('rec.remoteVersion')];
   const currentSide =
     currentVersions?.local === true && currentVersions.remote !== true
       ? 'local'
@@ -317,7 +331,11 @@ function RecoveryItem({
       const data = await API.recoveryKeepCurrent(record, currentSide);
       if (!data.ok) throw new Error(data.error);
       setCompleted(true);
-      setMessage('已保留' + (currentSide === 'local' ? '本机版本' : '云端版本') + '。另一版本已存入历史冲突会话备份。');
+      setMessage(
+        translate('rec.keptSide', {
+          side: translate(currentSide === 'local' ? 'rec.localVersion' : 'rec.remoteVersion'),
+        }),
+      );
       changed.current = true;
       if (onPreviewClosed) onRestored?.();
     } catch (error) {
@@ -331,7 +349,10 @@ function RecoveryItem({
     const value = preview[side];
     if (value.missing) return null;
     if (preview.canRestore)
-      return pill('恢复' + title, () => restore(side), { disabled: busy || loading, kind: 'primary' });
+      return pill(translate('rec.restoreTitle', { title }), () => restore(side), {
+        disabled: busy || loading,
+        kind: 'primary',
+      });
     const attempt = preview.record?.imports?.[side] || record.imports?.[side];
     if (!preview.sessionImport?.available) return null;
     if (
@@ -344,8 +365,13 @@ function RecoveryItem({
     if (record.conflictComplete || (imported && !completed)) return null;
     return pill(
       record.sessionConflict
-        ? '保留两个版本'
-        : '另存' + (title === '迁移前会话' ? title : side === 'remote' ? '云端会话' : '本机会话'),
+        ? translate('rec.keepBoth')
+        : translate('rec.saveAs', {
+            title:
+              title === translate('rec.migratedConversation')
+                ? title
+                : translate(side === 'remote' ? 'rec.cloudConversation' : 'rec.localConversation'),
+          }),
       async () => {
         if (writing.current || imported || completed) return;
         writing.current = true;
@@ -365,23 +391,24 @@ function RecoveryItem({
           if (!d.ok) throw new Error(d.error);
           setSaved(previous => ({ ...previous, [side]: true }));
           setCompleted(Boolean(d.conflictComplete));
-          const version = record.sessionConflict ? '另一版本' : title === '迁移前会话' ? '迁移前版本' : title;
+          const version = record.sessionConflict
+            ? translate('rec.otherVersion')
+            : title === translate('rec.migratedConversation')
+              ? translate('rec.migratedVersion')
+              : title;
           setMessage(
             record.sessionConflict
-              ? '项目「' +
-                  (d.projectTitle || project.title) +
-                  '」中已保留' +
-                  recoveryFileInfo(record).name +
-                  '的两个版本。' +
-                  (d.restartRequired ? '刷新会话列表或重新打开 DSH 后查看。' : '')
-              : '已将' +
-                  recoveryFileInfo(record).name +
-                  '的' +
-                  version +
-                  '另存到项目「' +
-                  (d.projectTitle || project.title) +
-                  '」。' +
-                  (d.restartRequired ? '刷新会话列表或重新打开 DSH 后查看。' : ''),
+              ? translate('rec.keptInProject', {
+                  project: d.projectTitle || project.title,
+                  title: recoveryFileInfo(record).name,
+                  restart: d.restartRequired ? translate('rec.restartHint') : '',
+                })
+              : translate('rec.savedToProject', {
+                  title: recoveryFileInfo(record).name,
+                  version,
+                  project: d.projectTitle || project.title,
+                  restart: d.restartRequired ? translate('rec.restartHint') : '',
+                }),
           );
           changed.current = true;
           if (onPreviewClosed) onRestored?.();
@@ -421,27 +448,27 @@ function RecoveryItem({
           (record.reason === 'local-project-unavailable'
             ? record.relocation?.archivedSource &&
               Object.values(record.imports || {}).every(attempt => attempt.status === 'verified')
-              ? '已迁移的会话原件'
-              : '迁移前的会话原件'
+              ? translate('rec.migratedOriginals')
+              : translate('rec.preMigrationOriginals')
             : record.kind === 'restore-backup'
-              ? '恢复前备份'
+              ? translate('rec.preRestoreBackup')
               : record.kind === 'settings-version-reset'
-                ? '清除版本记录前（DSH ' + record.otherVersion + '）'
+                ? translate('rec.preVersionReset', { version: record.otherVersion })
                 : record.sessionConflict
-                  ? '会话同步冲突'
+                  ? translate('rec.conflictTitle')
                   : record.kind === 'scope-backup'
-                    ? '同步前备份'
+                    ? translate('rec.preSyncBackup')
                     : record.kind === 'data-repair'
                       ? record.status === 'repaired'
-                        ? '已完成修复的备份'
-                        : '修复预览原件'
+                        ? translate('rec.repairedBackup')
+                        : translate('rec.repairPreview')
                       : record.status !== 'merged'
-                        ? '合并未完成'
+                        ? translate('rec.mergeIncomplete')
                         : record.kept === 'local'
-                          ? '已保留本机版本'
+                          ? translate('rec.keptLocal')
                           : record.kept === 'remote'
-                            ? '已采用云端版本'
-                            : '已合并'),
+                            ? translate('rec.adoptedRemote')
+                            : translate('rec.merged')),
       ),
     ),
     e(
@@ -454,14 +481,20 @@ function RecoveryItem({
         disabled: loading || (!preview && busy),
         onClick: show,
       },
-      loading ? '正在读取…' : preview ? '关闭内容' : '查看内容',
+      loading ? translate('rec.reading') : preview ? translate('rec.closeContent') : translate('rec.viewContent'),
     ),
   ];
   const localAction =
-    preview && sideView('local', record.reason === 'local-project-unavailable' ? '迁移前会话' : '本机版本');
+    preview &&
+    sideView(
+      'local',
+      record.reason === 'local-project-unavailable'
+        ? translate('rec.migratedConversation')
+        : translate('rec.localVersion'),
+    );
   const remoteAction =
     preview && !(preview.local.sha256 && preview.local.sha256 === preview.remote.sha256)
-      ? sideView('remote', '云端版本')
+      ? sideView('remote', translate('rec.remoteVersion'))
       : null;
   const keepAction =
     record.sessionConflict &&
@@ -469,9 +502,13 @@ function RecoveryItem({
     !actionsFinished &&
     !record.conflictComplete &&
     !Object.keys(preview?.record?.imports || record.imports || {}).length
-      ? pill('仅保留' + (currentSide === 'local' ? '本机版本' : '云端版本'), keepCurrent, {
-          disabled: busy || loading,
-        })
+      ? pill(
+          translate(currentSide === 'local' ? 'rec.keepLocalOnly' : 'rec.keepRemoteOnly', {
+            side: translate(currentSide === 'local' ? 'rec.localVersion' : 'rec.remoteVersion'),
+          }),
+          keepCurrent,
+          { disabled: busy || loading },
+        )
       : null;
   const sideActions =
     page && record.sessionConflict
@@ -494,9 +531,9 @@ function RecoveryItem({
   const importHint = !preview?.sessionImport?.available
     ? preview?.sessionImport?.hint
     : !originalAvailable
-      ? '原项目在本机不可用，已保留两份记录。'
+      ? translate('rec.localUnavailable')
       : !hasCurrentVersion
-        ? '无法确认哪份记录对应当前会话，已保留两份记录。'
+        ? translate('rec.ambiguous')
         : '';
   const comparison = preview
     ? e(
@@ -530,20 +567,22 @@ function RecoveryItem({
             : e(
                 'div',
                 { className: 'dss-tip' },
-                '当前文件：' +
-                  (preview.currentHash === null
-                    ? '本机当前不存在此文件'
-                    : preview.currentHash === preview.local?.sha256
-                      ? '与当时本机版本一致'
-                      : preview.currentHash === preview.remote?.sha256
-                        ? '与云端版本一致'
-                        : '已有后续更改'),
+                translate('rec.currentFile', {
+                  status:
+                    preview.currentHash === null
+                      ? translate('rec.currentMissing')
+                      : preview.currentHash === preview.local?.sha256
+                        ? translate('rec.sameAsLocal')
+                        : preview.currentHash === preview.remote?.sha256
+                          ? translate('rec.sameAsRemote')
+                          : translate('rec.changedLater'),
+                }),
               ),
           !record.sessionConflict && !preview.canRestore && (localAction || remoteAction)
             ? e(
                 'label',
                 { className: 'dss-recovery-project' },
-                '保存到项目',
+                translate('rec.saveToProject'),
                 e(
                   'select',
                   {
@@ -552,9 +591,9 @@ function RecoveryItem({
                     disabled: busy || loading,
                     onChange: ev => setWorkspaceId(ev.target.value),
                   },
-                  e('option', { value: '' }, '请选择项目'),
+                  e('option', { value: '' }, translate('rec.chooseProject')),
                   preview.sessionImport.workspaces.map(ws =>
-                    e('option', { key: ws.id, value: ws.id }, '项目「' + ws.title + '」'),
+                    e('option', { key: ws.id, value: ws.id }, translate('rec.projectOption', { title: ws.title })),
                   ),
                 ),
               )
@@ -587,7 +626,7 @@ function RecoveryItem({
                     }
                   },
                 },
-                history ? '放回待查看' : '移入留存备份',
+                history ? translate('rec.viewLater') : translate('rec.archive'),
               )
             : null,
         ),
@@ -621,13 +660,13 @@ function RecoveryItem({
         'header',
         { className: 'dss-page-heading dss-conflict-heading' },
         e('h1', null, recoveryFileInfo(record).name),
-        pill('返回同步', onPreviewClosed),
+        pill(translate('rec.backSync'), onPreviewClosed),
       ),
       message
-        ? e('p', { role: 'alert', className: 'dss-err' }, message, ' ', pill('重新读取', show))
-        : e('p', { role: 'status' }, '正在读取…'),
+        ? e('p', { role: 'alert', className: 'dss-err' }, message, ' ', pill(translate('rec.reload'), show))
+        : e('p', { role: 'status' }, translate('rec.reading')),
     );
-  if (onPreviewClosed) return comparison || (loading ? e('p', { role: 'status' }, '正在读取…') : null);
+  if (onPreviewClosed) return comparison || (loading ? e('p', { role: 'status' }, translate('rec.reading')) : null);
   return e(
     'article',
     { className: 'dss-recovery-item' },

@@ -1,5 +1,10 @@
 /* ---------- 设置分节:网络连接(Git 走哪个代理 + 仓库连通测试;直连时给出可复制的代理命令) ---------- */
-const PROXY_SOURCES = { 'git-config': 'Git 代理', manual: '插件代理', env: '环境变量代理', system: '系统代理' };
+const PROXY_SOURCES = {
+  'git-config': 'net.source.git',
+  manual: 'net.source.manual',
+  env: 'net.source.env',
+  system: 'net.source.system',
+};
 /* 本机代理只显示端口,其他主机显示 主机:端口 */
 function proxyShort(url) {
   try {
@@ -14,9 +19,9 @@ function CopyCommand({ label, command }) {
   const copy = async () => {
     try {
       await window.navigator.clipboard.writeText(command);
-      setState('已复制');
+      setState(translate('net.copied'));
     } catch {
-      setState('请手动复制');
+      setState(translate('net.copyManual'));
     }
   };
   return e(
@@ -24,7 +29,7 @@ function CopyCommand({ label, command }) {
     { className: 'dss-net-command' },
     e('span', { className: 'dss-net-label' }, label),
     e('code', null, command),
-    e('button', { type: 'button', className: 'dss-pill', onClick: copy }, state || '复制'),
+    e('button', { type: 'button', className: 'dss-pill', onClick: copy }, state || translate('net.copy')),
   );
 }
 function NetworkStatus({ busy, remote, candidate }) {
@@ -62,18 +67,24 @@ function NetworkStatus({ busy, remote, candidate }) {
   const ok = Boolean(data?.ok);
   const probe = ok ? data.probe : null;
   const route = !data
-    ? '检测中…'
+    ? translate('net.checking')
     : !ok
-      ? '无法检测：' + (data.error || '未知原因')
+      ? translate('net.detectFailed', { error: data.error || translate('net.unknownReason') })
       : data.candidate
         ? data.provider
         : data.route === 'proxy'
-          ? (PROXY_SOURCES[data.source] || '代理') + ' ' + proxyShort(data.proxy)
+          ? translate(PROXY_SOURCES[data.source] || 'net.proxy') + ' ' + proxyShort(data.proxy)
           : data.route === 'ssh'
             ? 'SSH'
-            : '直连';
+            : translate('net.direct');
   const result =
-    ok && data.candidate ? '仓库已验证' : !probe ? '' : probe.ok ? probe.ms + ' ms' : '连接失败 · ' + probe.title;
+    ok && data.candidate
+      ? translate('net.verified')
+      : !probe
+        ? ''
+        : probe.ok
+          ? probe.ms + ' ms'
+          : translate('net.connectFailed', { title: probe.title });
   const commands = ok && data.commands;
   const hasDetails = Boolean(commands || (probe && !probe.ok));
   return e(
@@ -87,10 +98,15 @@ function NetworkStatus({ busy, remote, candidate }) {
         {
           type: 'button',
           className: 'dss-net-trigger',
-          title: '重新检测网络',
-          'aria-label': ['网络', checking ? '检测中' : route, !checking && result, '重新检测']
+          title: translate('net.recheckTitle'),
+          'aria-label': [
+            translate('net.label'),
+            checking ? translate('net.checkingShort') : route,
+            !checking && result,
+            translate('net.recheck'),
+          ]
             .filter(Boolean)
-            .join('，'),
+            .join(translate('net.ariaSeparator')),
           disabled: checking || busy,
           onClick: () => {
             setShowDetails(true);
@@ -101,8 +117,8 @@ function NetworkStatus({ busy, remote, candidate }) {
         e(
           'span',
           { className: 'dss-net-text' },
-          e('span', null, '网络'),
-          e('b', null, checking ? '检测中…' : route),
+          e('span', null, translate('net.label')),
+          e('b', null, checking ? translate('net.checking') : route),
           !checking && result
             ? e('span', { className: probe?.ok || data?.candidate ? 'dss-desc' : 'dss-err' }, result)
             : null,
@@ -115,7 +131,7 @@ function NetworkStatus({ busy, remote, candidate }) {
               className: 'dss-link',
               type: 'button',
               'aria-expanded': showDetails,
-              'aria-label': showDetails ? '收起网络排查' : '展开网络排查',
+              'aria-label': showDetails ? translate('net.collapse') : translate('net.expand'),
               onClick: () => setShowDetails(value => !value),
             },
             e('span', { 'aria-hidden': true }, showDetails ? '▾' : '▸'),
@@ -127,9 +143,9 @@ function NetworkStatus({ busy, remote, candidate }) {
           'div',
           { className: 'dss-net-detail' },
           probe && !probe.ok ? e('div', { className: 'dss-err' }, probe.reason + '。' + probe.action) : null,
-          commands ? e(CopyCommand, { label: '设置', command: commands.set }) : null,
-          commands ? e(CopyCommand, { label: '撤销', command: commands.unset }) : null,
-          commands?.placeholder ? e('div', { className: 'dss-desc' }, '「端口号」换成代理软件的端口') : null,
+          commands ? e(CopyCommand, { label: translate('net.set'), command: commands.set }) : null,
+          commands ? e(CopyCommand, { label: translate('net.unset'), command: commands.unset }) : null,
+          commands?.placeholder ? e('div', { className: 'dss-desc' }, translate('net.portHint')) : null,
         )
       : null,
   );

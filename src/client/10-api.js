@@ -1,50 +1,59 @@
 /* ---------- API ---------- */
+function apiFetch(url, options) {
+  // GET requests stay argument-free so existing callers/tests can keep telling
+  // them apart; the host reads the active language from the cookie for those.
+  if (!options) return fetch(url);
+  return fetch(url, {
+    ...options,
+    headers: { ...(options.headers || {}), 'x-dsh-locale': chatsyncLocaleId() },
+  });
+}
 const API = {
   run: (approval, expectedConnection) =>
-    fetch('/dsh-sync/api/run', {
+    apiFetch('/dsh-sync/api/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ approval, expectedConnection }),
     }).then(r => r.json()),
   startup: (action, approval) =>
-    fetch('/dsh-sync/api/startup', {
+    apiFetch('/dsh-sync/api/startup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, approval }),
     }).then(r => r.json()),
   maySend: sessionId =>
-    fetch('/dsh-sync/api/send-check', {
+    apiFetch('/dsh-sync/api/send-check', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId }),
       signal: AbortSignal.timeout(10000),
     }).then(r => {
-      if (!r.ok) throw new Error('发送前检查暂时不可用');
+      if (!r.ok) throw new Error(translate('error.sendCheckUnavailable'));
       return r.json();
     }),
   startupState: signal =>
-    fetch('/dsh-sync/api/startup', { signal: signal || AbortSignal.timeout(10000) }).then(r => {
-      if (!r.ok) throw new Error('状态连接暂时中断');
+    apiFetch('/dsh-sync/api/startup', { signal: signal || AbortSignal.timeout(10000) }).then(r => {
+      if (!r.ok) throw new Error(translate('error.statusConnection'));
       return r.json();
     }),
-  status: () => fetch('/dsh-sync/api/status').then(r => r.json()),
-  grouping: () => fetch('/dsh-sync/api/grouping', { signal: AbortSignal.timeout(10000) }).then(r => r.json()),
-  preview: () => fetch('/dsh-sync/api/preview').then(r => r.json()),
-  recovery: () => fetch('/dsh-sync/api/recovery').then(r => r.json()),
+  status: () => apiFetch('/dsh-sync/api/status').then(r => r.json()),
+  grouping: () => apiFetch('/dsh-sync/api/grouping', { signal: AbortSignal.timeout(10000) }).then(r => r.json()),
+  preview: () => apiFetch('/dsh-sync/api/preview').then(r => r.json()),
+  recovery: () => apiFetch('/dsh-sync/api/recovery').then(r => r.json()),
   recoveryPreview: (id, offsets) =>
-    fetch('/dsh-sync/api/recovery/preview', {
+    apiFetch('/dsh-sync/api/recovery/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, offsets }),
     }).then(r => r.json()),
   recoveryRestore: (id, side, expectedHash) =>
-    fetch('/dsh-sync/api/recovery/restore', {
+    apiFetch('/dsh-sync/api/recovery/restore', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, side, expectedHash }),
     }).then(r => r.json()),
   recoveryArchive: (record, archived) =>
-    fetch('/dsh-sync/api/recovery/archive', {
+    apiFetch('/dsh-sync/api/recovery/archive', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -56,7 +65,7 @@ const API = {
       }),
     }).then(r => r.json()),
   recoveryKeepCurrent: (record, keep) =>
-    fetch('/dsh-sync/api/recovery/resolve-session', {
+    apiFetch('/dsh-sync/api/recovery/resolve-session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -66,7 +75,7 @@ const API = {
       }),
     }).then(r => r.json()),
   recoveryImport: (id, side, expectedHash, workspaceId, sourceProjectOnly = false) =>
-    fetch('/dsh-sync/api/recovery/import-session', {
+    apiFetch('/dsh-sync/api/recovery/import-session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -77,78 +86,79 @@ const API = {
         ...(sourceProjectOnly ? { sourceProjectOnly } : {}),
       }),
     }).then(r => r.json()),
-  dataHealth: () => fetch('/dsh-sync/api/data-health/scan').then(r => r.json()),
-  workspaceLocations: () => fetch('/dsh-sync/api/data-health/workspaces').then(r => r.json()),
+  dataHealth: () => apiFetch('/dsh-sync/api/data-health/scan').then(r => r.json()),
+  workspaceLocations: () => apiFetch('/dsh-sync/api/data-health/workspaces').then(r => r.json()),
   localStorage: (action = 'scan', body) =>
-    fetch('/dsh-sync/api/local-storage/' + action, {
+    apiFetch('/dsh-sync/api/local-storage/' + action, {
       method: action === 'scan' ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: action === 'scan' ? undefined : JSON.stringify(body || {}),
       signal: AbortSignal.timeout(120000),
     }).then(r => r.json()),
   dataRepair: (action, body = {}) =>
-    fetch('/dsh-sync/api/data-health/' + action, {
+    apiFetch('/dsh-sync/api/data-health/' + action, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(r => r.json()),
-  update: () => fetch('/dsh-sync/api/update').then(r => r.json()),
-  progress: () => fetch('/dsh-sync/api/progress').then(r => r.json()),
-  config: () => fetch('/dsh-sync/api/config').then(r => r.json()),
+  update: () => apiFetch('/dsh-sync/api/update').then(r => r.json()),
+  progress: () => apiFetch('/dsh-sync/api/progress').then(r => r.json()),
+  config: () => apiFetch('/dsh-sync/api/config').then(r => r.json()),
   saveConnection: patch =>
-    fetch('/dsh-sync/api/connection', {
+    apiFetch('/dsh-sync/api/connection', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     }).then(r => r.json()),
   resetSettingsVersion: expectedVersion =>
-    fetch('/dsh-sync/api/settings-version/reset', {
+    apiFetch('/dsh-sync/api/settings-version/reset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ expectedVersion }),
     }).then(r => r.json()),
   githubAccount: () =>
-    fetch('/dsh-sync/api/connection/account', { signal: AbortSignal.timeout(10000) }).then(r => r.json()),
-  checkConnection: () => fetch('/dsh-sync/api/connection/check').then(r => r.json()),
-  network: () => fetch('/dsh-sync/api/network', { signal: AbortSignal.timeout(40000) }).then(r => r.json()),
-  remoteCleanup: () => fetch('/dsh-sync/api/remote-cleanup').then(r => r.json()),
-  repoUsage: () => fetch('/dsh-sync/api/repo-usage', { signal: AbortSignal.timeout(300000) }).then(r => r.json()),
-  sessions: () => fetch('/dsh-sync/api/sessions').then(r => r.json()),
+    apiFetch('/dsh-sync/api/connection/account', { signal: AbortSignal.timeout(10000) }).then(r => r.json()),
+  checkConnection: () => apiFetch('/dsh-sync/api/connection/check').then(r => r.json()),
+  network: () => apiFetch('/dsh-sync/api/network', { signal: AbortSignal.timeout(40000) }).then(r => r.json()),
+  remoteCleanup: () => apiFetch('/dsh-sync/api/remote-cleanup').then(r => r.json()),
+  repoUsage: () => apiFetch('/dsh-sync/api/repo-usage', { signal: AbortSignal.timeout(300000) }).then(r => r.json()),
+  sessions: () => apiFetch('/dsh-sync/api/sessions').then(r => r.json()),
   sessionPreview: id =>
-    fetch('/dsh-sync/api/sessions/preview', {
+    apiFetch('/dsh-sync/api/sessions/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     }).then(r => r.json()),
   historyRebuild: () =>
-    fetch('/dsh-sync/api/history-rebuild', { signal: AbortSignal.timeout(125000) }).then(r => r.json()),
+    apiFetch('/dsh-sync/api/history-rebuild', { signal: AbortSignal.timeout(125000) }).then(r => r.json()),
   applyHistoryRebuild: body =>
-    fetch('/dsh-sync/api/history-rebuild', {
+    apiFetch('/dsh-sync/api/history-rebuild', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(r => r.json()),
-  localHistory: () => fetch('/dsh-sync/api/local-history', { signal: AbortSignal.timeout(300000) }).then(r => r.json()),
+  localHistory: () =>
+    apiFetch('/dsh-sync/api/local-history', { signal: AbortSignal.timeout(300000) }).then(r => r.json()),
   reclaimLocalHistory: body =>
-    fetch('/dsh-sync/api/local-history', {
+    apiFetch('/dsh-sync/api/local-history', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(r => r.json()),
   removeSessions: ids =>
-    fetch('/dsh-sync/api/sessions/remove', {
+    apiFetch('/dsh-sync/api/sessions/remove', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
     }).then(r => r.json()),
   applyRemoteCleanup: body =>
-    fetch('/dsh-sync/api/remote-cleanup', {
+    apiFetch('/dsh-sync/api/remote-cleanup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(r => r.json()),
   saveConfig: patch =>
-    fetch('/dsh-sync/api/config', {
+    apiFetch('/dsh-sync/api/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),

@@ -1,5 +1,10 @@
 # 更新记录
 
+## Unreleased
+
+- Added Chinese, English and Russian localization. The plugin interface follows the DSH language setting, with Chinese kept as the fallback. Host summaries, startup messages, diagnostics and route errors are localized as well; Russian plugin metadata, English/Russian READMEs and the localization guide are included.
+- Added a detailed English/Russian description of exactly what is synced, including archived conversations and the "remove from sync" flow.
+
 ## 0.21.4 · 2026-11-16
 
 修复已安装的「同步」插件详情页的设置开关。现在可以在自定义插件管理页查看和切换「侧边栏显示同步」「自动同步」「自动检查更新」。启动和退出时是否同步，仍在「同步设置」中单独选择。

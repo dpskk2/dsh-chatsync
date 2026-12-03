@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 npm-debug.log*
 release-notes.md
 dsh-chatsync-*-source.zip
@@ -8,3 +8,6 @@ dsh-chatsync-*-source.zip
 /当前版本说明.md
 /AGENTS.local.md
 /CLAUDE.local.md
+.tmp-*
+.edge-profile*
+.npm-cache/

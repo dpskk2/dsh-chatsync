@@ -63,6 +63,7 @@
   "section.runTitle": "Fetch cloud updates and upload local changes",
   "section.progressAria": "Current sync progress",
   "section.setup.title": "First setup",
+  "section.setup.afterConnect": "Storage management, backups and diagnostics appear after you connect a sync repository.",
   "section.setup.stepsAria": "Sync setup steps",
   "section.setup.repo": "Sync repository",
   "section.setup.content": "Choose content",

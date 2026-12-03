@@ -63,6 +63,7 @@
   "section.runTitle": "取回云端更新并上传本机改动",
   "section.progressAria": "本次同步进度",
   "section.setup.title": "第一次设置",
+  "section.setup.afterConnect": "连接同步仓库后，这里会出现存储管理、备份和检查。",
   "section.setup.stepsAria": "同步设置步骤",
   "section.setup.repo": "同步仓库",
   "section.setup.content": "选择内容",

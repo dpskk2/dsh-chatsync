@@ -271,6 +271,7 @@ function Section(props) {
               ),
             ),
           ),
+          e('p', { className: 'dss-desc' }, translate('section.setup.afterConnect')),
         )
       : null,
     currentPage === 'setup' && nextStep === 2 && setupRunError

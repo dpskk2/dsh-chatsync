@@ -130,6 +130,8 @@ The hash is derived from the remote address and branch, so changing either creat
 
 ## How to exclude something
 
+> **Prerequisite:** the storage page is shown only after a sync repository is connected. On a fresh install the Sync page is the three-step first setup; connect a repository first. Until then only the connection form and the content-scope switches are available.
+
 ### One or more conversations
 
 This is the **Remove from sync** action in the storage page:

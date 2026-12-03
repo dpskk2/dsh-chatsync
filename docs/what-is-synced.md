@@ -128,6 +128,16 @@ Git operations never run directly on the live DSH data tree. ChatSync uses isola
 
 The hash is derived from the remote address and branch, so changing either creates a separate copy. Session data is applied through the DSH host API; project files are applied through the project shadow repository.
 
+## First setup has no separate Save button
+
+The first setup is a three-step wizard. Each step saves its own part and moves on:
+
+1. **Repository.** Choose **Use a GitHub repository**, or enter a private repository address and choose **Verify and continue**. This validates the connection; the repository address is not written to `dsh-sync.json` yet.
+2. **Content.** Select the categories and choose **Continue**. This saves the content scope.
+3. **First sync.** Choose **Sync now**. This is the action that creates or connects the private repository, writes the `remote` setting and uploads the first snapshot. Only after this succeeds does the normal Sync page appear, with **Manage storage**, backups and diagnostics.
+
+There is no separate "Save" button by design. If the final **Sync now** button is disabled or the first sync fails, return to step 1 and choose the repository again, then repeat steps 2 and 3.
+
 ## How to exclude something
 
 > **Prerequisite:** the storage page is shown only after a sync repository is connected. On a fresh install the Sync page is the three-step first setup; connect a repository first. Until then only the connection form and the content-scope switches are available.

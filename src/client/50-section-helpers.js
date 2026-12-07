@@ -88,6 +88,11 @@ function lastDetailText(lastDetail) {
           (w.pulled || 0) +
           (w.skipped ? ',跳过 ' + w.skipped : ''),
       );
+    if (w.covered && w.covered.length) {
+      lines.push('嵌套项目的文件由上层项目同步，会话仍留在各自项目:');
+      for (const item of w.covered)
+        lines.push('  - ' + (item.title || item.id || '?') + ' → ' + (item.ownerTitle || item.ownerId || '上层项目'));
+    }
     if (w.errors && w.errors.length) {
       lines.push('工作区失败(' + w.errors.length + '):');
       for (const err of w.errors) lines.push('  - ' + (err.title || err.id || '?') + ': ' + (err.error || '未知错误'));

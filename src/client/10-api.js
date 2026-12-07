@@ -92,6 +92,20 @@ const API = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(r => r.json()),
+  generationConflicts: () => fetch('/dsh-sync/api/generation-conflicts').then(r => r.json()),
+  workspaceNameConflicts: () => fetch('/dsh-sync/api/workspace-name-conflicts').then(r => r.json()),
+  resolveWorkspaceNameConflict: body =>
+    fetch('/dsh-sync/api/workspace-name-conflicts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(r => r.json()),
+  keepGeneration: (sessionId, keep) =>
+    fetch('/dsh-sync/api/generation-conflicts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, keep }),
+    }).then(r => r.json()),
   update: () => fetch('/dsh-sync/api/update').then(r => r.json()),
   progress: () => fetch('/dsh-sync/api/progress').then(r => r.json()),
   config: () => fetch('/dsh-sync/api/config').then(r => r.json()),

@@ -31,7 +31,7 @@ ChatSync 是 [DeepSeek Harness(DSH)](https://github.com/deepseek-ai/deepseek-har
 | --- | --- |
 | 会话与聊天附件 | 对话记录、项目归属、聊天中上传的图片和文件 |
 | 设置 | 支持共享的模型、界面和插件偏好 |
-| 项目文件 | 项目目录中的文档、代码等文件，支持指定每台电脑的保存位置 |
+| 项目文件 | 项目目录中的文档、代码等文件，支持指定每台电脑的保存位置和项目选择 |
 | 指令与技能（实验性） | 可选同步全局 `AGENTS.md` 和 `skills/` 文件夹 |
 
 每类内容可单独选择。模型密钥、代理和本机路径配置保留在各自电脑上。Windows 与 macOS 混用时，原会话的工作目录可能影响打开或续聊。[逐项说明（英文）](docs/what-is-synced.md) · [完整同步范围](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/sync-content.md) · [跨系统换机说明](https://github.com/dpskk2/dsh-chatsync/blob/main/docs/getting-started.md#4-换台电脑接着使用)

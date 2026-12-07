@@ -4,6 +4,8 @@
 
 - Added Chinese, English and Russian localization. The plugin interface follows the DSH language setting, with Chinese kept as the fallback. Host summaries, startup messages, diagnostics and route errors are localized as well; Russian plugin metadata, English/Russian READMEs and the localization guide are included.
 - Added a detailed English/Russian description of exactly what is synced, including archived conversations and the "remove from sync" flow.
+- Added per-computer project selection for project-file sync. Unchecked projects stay local, and newly registered projects are included automatically unless unchecked.
+- Localized sync progress labels, transfer labels and workspace failure titles/reasons/actions in the status and issue details.
 
 ## 0.21.4 · 2026-11-16
 

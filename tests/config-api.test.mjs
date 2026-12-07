@@ -420,6 +420,16 @@ test('overlapping connection and preference saves retain both changes', async t 
   assert.equal(config.workspaceSync, false);
 });
 
+test('workspace exclusions are validated and saved per computer', async t => {
+  const request = host(t);
+  const saved = await request('config', { workspaceSyncExcludeIds: ['project-a', 'project-b'] });
+  assert.equal(saved.ok, true, saved.error);
+  assert.deepEqual(saved.config.workspaceSyncExcludeIds, ['project-a', 'project-b']);
+  const bad = await request('config', { workspaceSyncExcludeIds: ['project-a', 7] });
+  assert.equal(bad.ok, false);
+  assert.deepEqual((await request('config')).config.workspaceSyncExcludeIds, ['project-a', 'project-b']);
+});
+
 test('config response reports effective host overrides, not just saved preferences', async t => {
   const request = host(t, { mode: 'manual' });
   const result = await request('config', { mode: 'auto' });

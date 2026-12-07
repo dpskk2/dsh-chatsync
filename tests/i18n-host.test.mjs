@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { localizeKnown, requestLocale, translate } from '../lib/i18n.js';
 import { localizeStartup } from '../lib/http/startup.js';
-import { summarize, settingsResetText } from '../lib/http/summary.js';
+import { summarize, settingsResetText, lastDetail } from '../lib/http/summary.js';
+import { localizeRuntimeLabel } from '../lib/runtime-i18n.js';
+import { syncIssues } from '../lib/diagnostics.js';
 
 const root = new URL('../', import.meta.url);
 const locales = ['zh', 'en', 'ru'];
@@ -60,4 +62,63 @@ test('exact Chinese errors from older producers are localized at the response bo
   assert.equal(localizeKnown('ru', '会话编号无效'), 'Неверный идентификатор беседы');
   assert.equal(localizeKnown('zh', '会话编号无效'), '会话编号无效');
   assert.equal(localizeKnown('en', 'dynamic git stderr'), 'dynamic git stderr');
+});
+
+test('runtime progress labels follow the locale, including project names', () => {
+  assert.equal(localizeRuntimeLabel('en', '首次推送到云端…'), 'Pushing to the cloud for the first time…');
+  assert.equal(localizeRuntimeLabel('ru', '同步工作区 Asiatic Roads…'), 'Синхронизация проекта Asiatic Roads…');
+  assert.equal(
+    localizeRuntimeLabel('en', '检查待上传历史… 3/10 个内容对象'),
+    'Checking pending upload history… 3/10 content objects',
+  );
+  assert.equal(localizeRuntimeLabel('zh', '同步工作区 Asiatic Roads…'), '同步工作区 Asiatic Roads…');
+  assert.equal(localizeRuntimeLabel('en', 'unknown stage'), 'unknown stage');
+});
+
+test('workspace push failures use localized titles, reasons and actions', () => {
+  const result = {
+    workspaces: {
+      errors: [
+        {
+          id: 'project-a',
+          title: 'Project A',
+          path: 'C:/projects/a',
+          error: 'push',
+          failure: {
+            kind: 'protected',
+            title: '仓库规则拒绝',
+            reason: '受保护分支或服务器检查拒绝推送',
+            action: '在托管站取消分支保护',
+          },
+        },
+      ],
+    },
+  };
+  for (const locale of ['en', 'ru']) {
+    const issue = syncIssues(result, locale)[0];
+    assert.ok(!/[\u4e00-\u9fff]/u.test(`${issue.scope} ${issue.category} ${issue.reason} ${issue.action}`));
+    assert.match(issue.category, locale === 'en' ? /Repository rule/ : /Правило репозитория/);
+  }
+  assert.match(syncIssues(result, 'zh')[0].category, /仓库规则拒绝/);
+});
+
+test('stored stages, transfers and failure text are localized in the status detail', () => {
+  const detail = lastDetail(
+    {
+      stages: [{ stage: 'push', label: '首次推送到云端…', ms: 10 }],
+      transfers: [{ op: 'push', label: '主仓库', size: 10 }],
+      failure: {
+        op: 'push',
+        kind: 'protected',
+        title: '仓库规则拒绝',
+        reason: '受保护分支或服务器检查拒绝推送',
+        action: '在托管站取消分支保护',
+      },
+    },
+    'ru',
+  );
+  assert.equal(detail.stages[0].label, 'Первая отправка в облако…');
+  assert.equal(detail.transfers[0].label, 'Основной репозиторий');
+  assert.equal(detail.failure.title, 'Правило репозитория отклонило загрузку');
+  assert.ok(!/[\u4e00-\u9fff]/u.test(JSON.stringify(detail)));
 });

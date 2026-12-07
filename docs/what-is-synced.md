@@ -4,13 +4,13 @@ ChatSync is not a backup of the whole computer and not a copy of the whole DSH d
 
 ## At a glance
 
-| Category | What is included | Default |
-| --- | --- | --- |
-| Conversations | Session logs, the project/archive registry, the session-list cache and sync ledgers | On |
-| Chat attachments | Images and files uploaded in conversations | On |
-| Settings | DSH settings, Cordis patch files and ChatSync's own sync preferences | On |
-| Instructions and skills | The global `AGENTS.md` and `skills/` folder in the DSH data directory | Off |
-| Project files | Files in registered project folders, one branch per project | On |
+| Category                | What is included                                                                    | Default |
+| ----------------------- | ----------------------------------------------------------------------------------- | ------- |
+| Conversations           | Session logs, the project/archive registry, the session-list cache and sync ledgers | On      |
+| Chat attachments        | Images and files uploaded in conversations                                          | On      |
+| Settings                | DSH settings, Cordis patch files and ChatSync's own sync preferences                | On      |
+| Instructions and skills | The global `AGENTS.md` and `skills/` folder in the DSH data directory               | Off     |
+| Project files           | Files in registered project folders, one branch per project                         | On      |
 
 Each category is selected separately. Turning a category off stops both upload and download for it; it does not delete what is already in the sync repository.
 
@@ -26,6 +26,8 @@ ChatSync takes every session log under the DSH data directory:
 Archive is a flag in the project registry, not a separate folder. Because the registry and the log both travel, the other computer receives both the conversation and its archived state.
 
 There is no "skip archived" switch. A session is excluded only when it is explicitly removed from sync or when a file is not safe to transfer (for example a lock or temporary file). See [How to exclude something](#how-to-exclude-something).
+
+The first sync has no per-session picker: the **Conversations** category is all-or-nothing and uploads every non-removed session as a snapshot. Per-session removal becomes available after the repository is connected. If a session must never be uploaded, prepare its removal record before the first sync (advanced) or leave conversations out of the first sync.
 
 ## Chat attachments
 
@@ -63,6 +65,8 @@ For each project:
 - the project's own `.gitignore` rules and the configured extra exclusions are respected;
 - `.git`, nested Git repositories, `node_modules`, `.pnpm-store`, `.npm-cache`, `.chatsync-backups`, symlinks and OS junk files are not transferred;
 - files are stored on a separate branch `ws/<workspaceId>` in the same sync repository.
+
+You can choose which projects sync. Open **Sync settings → Project file locations**, uncheck a project to keep its folder local, or use **Select all** / **Uncheck all**. New registered projects are included automatically unless you uncheck them. This selection is stored per computer in `dsh-sync.json` and is not shared with other computers.
 
 If a project path does not exist on another computer, that computer can map the project to a different local folder. Until it does, project files cannot be applied there.
 
@@ -174,12 +178,9 @@ This stops both directions. It does not delete existing remote content; use the 
 
 ### One project only
 
-Open **Sync settings → Project file locations (experimental)** and either:
+Open **Sync settings → Project file locations** and uncheck the project. It stays on this computer and is not uploaded. To stop all project-folder sync, turn **Project files** off instead.
 
-- turn **Project files** off for this computer, which stops all project-folder sync;
-- leave project sync on and remove the specific project from the project registry, or do not map its path on this computer.
-
-There is no per-project "sync this project but not that one" checkbox in the current UI.
+There is no “sync this project on one computer but not another” shared setting: the selection is local to each computer.
 
 ## Related documentation
 

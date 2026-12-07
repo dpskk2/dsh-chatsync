@@ -494,12 +494,29 @@ function helpTabPanel(active) {
     ...body,
   );
 }
-function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }) {
+function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt, excludedIds = [], onSelectionChange }) {
   const [workspaces, setWorkspaces] = useState(null);
   const [paths, setPaths] = useState({}),
     [pending, setPending] = useState(false),
     [message, setMessage] = useState('');
   const [editing, setEditing] = useState('');
+  const [excluded, setExcluded] = useState(() => new Set(excludedIds));
+  const excludedKey = (excludedIds || []).join('\0');
+  useEffect(() => {
+    setExcluded(new Set(excludedIds || []));
+  }, [excludedKey]);
+  const setProjectSynced = (id, sync) => {
+    const next = new Set(excluded);
+    if (sync) next.delete(id);
+    else next.add(id);
+    setExcluded(next);
+    onSelectionChange?.([...next]);
+  };
+  const setAllProjects = sync => {
+    const next = new Set(sync ? [] : (workspaces || []).map(ws => ws.id));
+    setExcluded(next);
+    onSelectionChange?.([...next]);
+  };
   const savingRef = useRef(false);
   const seenSync = useRef(lastSyncAt);
   const load = async () => {
@@ -534,14 +551,39 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
     { className: 'dss-stack' },
     pending ? e('p', { className: 'dss-desc', role: 'status' }, translate('loc.reading')) : null,
     workspaces?.length === 0 ? e('p', { className: 'dss-desc' }, translate('loc.empty')) : null,
+    workspaces?.length
+      ? e(
+          'div',
+          { className: 'dss-rowline dss-project-selection-head' },
+          e('p', { className: 'dss-desc dss-rowtext' }, translate('loc.selectionHint')),
+          e(
+            'div',
+            { className: 'dss-workspace-location-buttons' },
+            pill(translate('loc.selectAll'), () => setAllProjects(true), { disabled: busy || pending }),
+            pill(translate('loc.uncheckAll'), () => setAllProjects(false), { disabled: busy || pending }),
+          ),
+        )
+      : null,
     (workspaces || []).map(ws => {
       const value = paths[ws.id] ?? ws.localPath ?? '';
       const label = translate('loc.project', { title: ws.title });
+      const pick = e(
+        'label',
+        { className: 'dss-check dss-workspace-pick' },
+        e('input', {
+          type: 'checkbox',
+          'aria-label': translate('loc.includeProject', { title: ws.title }),
+          checked: !excluded.has(ws.id),
+          disabled: busy || pending || !onSelectionChange,
+          onChange: event => setProjectSynced(ws.id, event.target.checked),
+        }),
+        e('span', { className: 'dss-choice' }, label),
+      );
       if (ws.localPath && editing !== ws.id)
         return e(
           'div',
           { key: ws.id, className: 'dss-rowline dss-workspace-location-row' },
-          e('div', { className: 'dss-rowtext' }, label, e('span', { className: 'dss-desc' }, ws.localPath)),
+          e('div', { className: 'dss-rowtext' }, pick, e('span', { className: 'dss-desc' }, ws.localPath)),
           e(
             'button',
             {
@@ -561,6 +603,7 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
       return e(
         'div',
         { key: ws.id, className: 'dss-workspace-location-field' },
+        pick,
         e(
           'label',
           { className: 'dss-field' },
@@ -741,7 +784,9 @@ function SyncPreferences({
           ? Object.keys(patch.contentScope).some(k => actual.contentScope?.[k] !== patch.contentScope[k])
           : key === 'automatic'
             ? (actual.automatic ?? actual.enabled !== false) !== patch.automatic
-            : actual[key] !== patch[key],
+            : key === 'workspaceSyncExcludeIds'
+              ? JSON.stringify(actual[key] || []) !== JSON.stringify(patch[key] || [])
+              : actual[key] !== patch[key],
       );
       accept(actual);
       if (overridden) setMessage(translate('scope.overridden'));
@@ -823,6 +868,8 @@ function SyncPreferences({
                 busy: busy || saving || uncertain,
                 setup,
                 lastSyncAt,
+                excludedIds: config.workspaceSyncExcludeIds || [],
+                onSelectionChange: ids => save({ workspaceSyncExcludeIds: ids }),
                 onPendingChange: setup ? setProjectLocationsPending : undefined,
               })
             : null,

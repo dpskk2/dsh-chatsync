@@ -65,7 +65,7 @@ function PickGroup({ title, note, ids, selected, disabled, open, onToggleOpen, o
       { className: 'dss-group-row' },
       e('input', {
         type: 'checkbox',
-        'aria-label': '选中「' + title + '」中的全部',
+        'aria-label': translate('storage.selectAll', { title }),
         checked: all,
         disabled: disabled || !selectable.length,
         onChange: event => onPick(selectable, event.target.checked),
@@ -79,7 +79,7 @@ function PickGroup({ title, note, ids, selected, disabled, open, onToggleOpen, o
       e(
         'button',
         { type: 'button', className: 'dss-link', 'aria-expanded': Boolean(open), onClick: onToggleOpen },
-        open ? '收起' : '展开',
+        open ? translate('storage.collapse') : translate('storage.expand'),
       ),
     ),
     open ? e('div', { className: 'dss-group-items' }, children) : null,
@@ -104,20 +104,20 @@ const togglePick = (setSelected, ids, on) =>
 
 /* —— 同步的会话 —— */
 function sessionLabel(session) {
-  return session.title || '未命名会话 · ' + session.id.slice(-8);
+  return session.title || translate('storage.sessions.unnamed', { id: session.id.slice(-8) });
 }
 function sessionGroups(sessions) {
   return [
     {
       key: 'visible',
-      title: '在 DSH 中可见',
+      title: translate('storage.visible'),
       rows: sessions.filter(s => !s.archived && s.project !== null),
     },
-    { key: 'archived', title: '已归档', rows: sessions.filter(s => s.archived) },
+    { key: 'archived', title: translate('storage.archived'), rows: sessions.filter(s => s.archived) },
     {
       key: 'hidden',
-      title: '在 DSH 中看不到',
-      note: '没有登记在任何项目下',
+      title: translate('storage.invisible'),
+      note: translate('storage.unregistered'),
       rows: sessions.filter(s => !s.archived && s.project === null),
     },
   ].filter(group => group.rows.length);
@@ -125,8 +125,16 @@ function sessionGroups(sessions) {
 function sessionsSummary(data) {
   const archived = data.sessions.filter(s => s.archived).length,
     hidden = data.sessions.filter(s => !s.archived && s.project === null).length;
-  const parts = [archived ? '已归档 ' + archived : '', hidden ? 'DSH 中看不到 ' + hidden : ''].filter(Boolean);
-  return data.sessions.length + ' 个' + (parts.length ? '（' + parts.join('，') + '）' : '');
+  const parts = [
+    archived ? translate('storage.archivedPart', { count: archived }) : '',
+    hidden ? translate('storage.hiddenPart', { count: hidden }) : '',
+  ].filter(Boolean);
+  return parts.length
+    ? translate('storage.countParts', {
+        count: data.sessions.length,
+        parts: parts.join(translate('storage.partSeparator')),
+      })
+    : String(data.sessions.length);
 }
 // The first messages of a session, loaded when the user asks for them.
 function SessionPreview({ id }) {
@@ -135,14 +143,15 @@ function SessionPreview({ id }) {
     setState({ loading: true });
     try {
       const d = await API.sessionPreview(id);
-      if (!d?.ok) throw new Error(d?.error || '读取失败');
+      if (!d?.ok) throw new Error(d?.error || translate('storage.readFailed'));
       setState({ data: d });
     } catch (err) {
       setState({ error: err.message || String(err) });
     }
   };
-  if (!state) return e('button', { type: 'button', className: 'dss-link', onClick: load }, '预览');
-  if (state.loading) return e('span', { className: 'dss-desc' }, '正在读取…');
+  if (!state)
+    return e('button', { type: 'button', className: 'dss-link', onClick: load }, translate('storage.preview'));
+  if (state.loading) return e('span', { className: 'dss-desc' }, translate('storage.reading'));
   if (state.error) return e('span', { className: 'dss-err' }, state.error);
   const d = state.data;
   return e(
@@ -151,14 +160,13 @@ function SessionPreview({ id }) {
     e(
       'small',
       { className: 'dss-desc' },
-      d.messages +
-        ' 条提问' +
+      translate('storage.questions', { count: d.messages }) +
         (d.firstAt ? ' · ' + new Date(d.firstAt).toLocaleString() : '') +
-        (d.source === 'history' ? ' · 只在同步历史中' : ''),
+        (d.source === 'history' ? translate('storage.historyOnly') : ''),
     ),
     d.preview.length
       ? d.preview.map((text, i) => e('p', { key: i }, text))
-      : e('p', { className: 'dss-desc' }, '没有文字提问'),
+      : e('p', { className: 'dss-desc' }, translate('storage.noTextQuestions')),
   );
 }
 function SessionsDialog({ data, busy, focus, onClose, onDone }) {
@@ -175,8 +183,8 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
     setError('');
     try {
       const d = await API.removeSessions(selected);
-      if (!d?.ok) throw new Error(d?.error || '移除失败，请重试');
-      onDone('已把 ' + selected.length + ' 个会话移出同步，下次同步时从同步仓库删除。');
+      if (!d?.ok) throw new Error(d?.error || translate('storage.removeFailed'));
+      onDone(translate('storage.removedDone', { count: selected.length }));
     } catch (err) {
       setError(err.message || String(err));
     } finally {
@@ -187,8 +195,8 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
     return e(
       Modal,
       {
-        title: '把 ' + chosen.length + ' 个会话移出同步',
-        note: '所有电脑停止同步这些会话，下次同步时从同步仓库删除。各电脑上的副本留在原处。',
+        title: translate('storage.removeTitle', { count: chosen.length }),
+        note: translate('storage.removeNote'),
         onClose,
       },
       dialogBody(
@@ -198,27 +206,28 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
             'div',
             { key: s.id, className: 'dss-confirm-row' },
             e('span', null, sessionLabel(s)),
-            e('span', { className: 'dss-desc' }, s.project || '未登记'),
+            e('span', { className: 'dss-desc' }, s.project || translate('storage.untracked')),
           ),
         ),
       ),
       dialogActions(
         '',
-        pill('返回', () => setConfirming(false), { disabled: pending }),
-        pill(pending ? '正在处理…' : '移出同步', remove, { disabled: blocked, kind: 'danger' }),
+        pill(translate('storage.back'), () => setConfirming(false), { disabled: pending }),
+        pill(pending ? translate('storage.processing') : translate('storage.removeFromSync'), remove, {
+          disabled: blocked,
+          kind: 'danger',
+        }),
       ),
     );
   return e(
     Modal,
     {
-      title: '同步的会话',
-      note:
-        (data.sharedKnown ? '同步仓库与这台电脑' : '这台电脑') +
-        '共有 ' +
-        data.sessions.length +
-        ' 个会话' +
-        (data.removedCount ? '，另有 ' + data.removedCount + ' 个已移出同步' : '') +
-        '。选中的会话会从同步仓库删除。',
+      title: translate('storage.sharedTitle'),
+      note: translate('storage.sharedSummary', {
+        scope: translate(data.sharedKnown ? 'storage.sharedScopeRepo' : 'storage.sharedScopeLocal'),
+        count: data.sessions.length,
+        removed: data.removedCount ? translate('storage.removedExtra', { count: data.removedCount }) : '',
+      }),
       wide: true,
       onClose,
     },
@@ -228,7 +237,7 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
           PickGroup,
           {
             key: group.key,
-            title: group.title + ' · ' + group.rows.length + ' 个',
+            title: translate('storage.groupTitle', { title: group.title, count: group.rows.length }),
             note: group.note,
             ids: group.rows.map(s => s.id),
             selected,
@@ -247,7 +256,7 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
                 detail:
                   (session.project ? session.project + ' · ' : '') +
                   (session.updatedAt ? new Date(session.updatedAt).toLocaleString() : '') +
-                  (session.onThisComputer ? '' : ' · 这台电脑上没有'),
+                  (session.onThisComputer ? '' : translate('storage.notOnComputer')),
                 checked: selected.includes(session.id),
                 disabled: blocked,
                 onChange: on => togglePick(setSelected, [session.id], on),
@@ -259,9 +268,11 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
       ),
     ),
     dialogActions(
-      selected.length ? '已选 ' + selected.length + ' 个' : '',
-      pill('关闭', onClose),
-      pill('移出同步…', () => setConfirming(true), { disabled: blocked || !selected.length }),
+      selected.length ? translate('storage.selectedCount', { count: selected.length }) : '',
+      pill(translate('storage.close'), onClose),
+      pill(translate('storage.removeEllipsis'), () => setConfirming(true), {
+        disabled: blocked || !selected.length,
+      }),
     ),
   );
 }
@@ -269,36 +280,32 @@ function SessionsDialog({ data, busy, focus, onClose, onDone }) {
 /* —— 同步仓库占用 —— */
 function usageSummary(data) {
   return (
-    '当前内容 ' +
-    fmtBytes(data.currentBytes) +
-    '；同步分支历史 ' +
-    fmtBytes(data.historyBytes) +
-    (data.localOtherBytes ? '；本机另存旧历史 ' + fmtBytes(data.localOtherBytes) : '')
+    translate('storage.usage.current', { size: fmtBytes(data.currentBytes) }) +
+    translate('storage.usage.history', { size: fmtBytes(data.historyBytes) }) +
+    (data.localOtherBytes ? translate('storage.usage.localOther', { size: fmtBytes(data.localOtherBytes) }) : '')
   );
 }
 // What each row can do: sessions leave the sync, old files leave the repository.
 const USAGE_ACTIONS = {
-  archived: ['移出同步', 'sessions'],
-  hidden: ['移出同步', 'sessions'],
-  leftover: ['移除', 'remoteFiles'],
+  archived: ['storage.removeFromSync', 'sessions'],
+  hidden: ['storage.removeFromSync', 'sessions'],
+  leftover: ['storage.removeShort', 'remoteFiles'],
 };
 function UsageDialog({ data, busy, onRefresh, onOpen }) {
   const rows = data.groups.filter(g => g.files || g.historyBytes);
   return e(
     'section',
-    { className: 'dss-usage-detail', 'aria-label': '同步仓库占用' },
-    e('h3', null, '同步仓库占用'),
+    { className: 'dss-usage-detail', 'aria-label': translate('storage.usage.aria') },
+    e('h3', null, translate('storage.usage.title')),
     e(
       'p',
       { className: 'dss-desc' },
-      '本机可见的同步分支：当前内容 ' +
-        fmtBytes(data.currentBytes) +
-        '，历史版本 ' +
-        fmtBytes(data.historyBytes) +
-        '，目录与提交记录 ' +
-        fmtBytes(data.structureBytes) +
-        '。' +
-        (data.localBytes != null ? '这台电脑的同步副本共占 ' + fmtBytes(data.localBytes) + '。' : ''),
+      translate('storage.usage.detail', {
+        current: fmtBytes(data.currentBytes),
+        history: fmtBytes(data.historyBytes),
+        meta: fmtBytes(data.structureBytes),
+        total: data.localBytes != null ? translate('storage.usage.total', { size: fmtBytes(data.localBytes) }) : '',
+      }),
     ),
     dialogBody(
       e(
@@ -307,9 +314,9 @@ function UsageDialog({ data, busy, onRefresh, onOpen }) {
         e(
           'div',
           { className: 'dss-usage-row dss-usage-head' },
-          e('span', null, '内容'),
-          e('span', null, '当前'),
-          e('span', null, '历史版本'),
+          e('span', null, translate('storage.usage.content')),
+          e('span', null, translate('storage.usage.currentCol')),
+          e('span', null, translate('storage.usage.historyCol')),
           e('span', null, ''),
         ),
         rows.map(g => {
@@ -318,7 +325,7 @@ function UsageDialog({ data, busy, onRefresh, onOpen }) {
             'div',
             { key: g.id, className: 'dss-usage-row', 'data-usage-row': g.id },
             e('span', null, g.title),
-            e('span', null, g.files + ' 个 · ' + fmtBytes(g.storedBytes)),
+            e('span', null, translate('storage.usage.files', { count: g.files, size: fmtBytes(g.storedBytes) })),
             e('span', null, fmtBytes(g.historyBytes)),
             action
               ? e(
@@ -329,7 +336,7 @@ function UsageDialog({ data, busy, onRefresh, onOpen }) {
                     disabled: busy,
                     onClick: () => onOpen(action[1], g.id),
                   },
-                  action[0],
+                  translate(action[0]),
                 )
               : e('span'),
           );
@@ -341,18 +348,26 @@ function UsageDialog({ data, busy, onRefresh, onOpen }) {
         e(
           'div',
           { className: 'dss-group-text' },
-          e('span', null, '历史版本 ' + fmtBytes(data.historyBytes) + ' · ' + data.commits + ' 次同步记录'),
           e(
-            'small',
-            { className: 'dss-desc' },
-            '这些是 chatsync 每次同步产生的 Git 提交，不是 DSH 自带数据。新电脑只取当前快照；同步仓库可能保留更多旧历史，可打开仓库查看。',
+            'span',
+            null,
+            translate('storage.usage.commits', {
+              size: fmtBytes(data.historyBytes),
+              count: data.commits,
+            }),
           ),
+          e('small', { className: 'dss-desc' }, translate('storage.usage.note')),
         ),
-        pill('清除历史版本…', () => onOpen('history'), { disabled: busy || (data.commits <= 1 && !data.shallow) }),
+        pill(translate('storage.usage.clear'), () => onOpen('history'), {
+          disabled: busy || (data.commits <= 1 && !data.shallow),
+        }),
         data.repositoryUrl
           ? data.repositoryLabel === 'GitHub'
-            ? helpLink('在 GitHub 查看历史', data.repositoryUrl + '/commits/' + encodeURIComponent(data.branch))
-            : helpLink('在 ' + (data.repositoryLabel || '网页') + ' 查看仓库', data.repositoryUrl)
+            ? helpLink(
+                translate('storage.usage.github'),
+                data.repositoryUrl + '/commits/' + encodeURIComponent(data.branch),
+              )
+            : helpLink(translate('storage.usage.repo', { label: data.repositoryLabel || 'web' }), data.repositoryUrl)
           : null,
       ),
       data.localOtherBytes
@@ -362,33 +377,31 @@ function UsageDialog({ data, busy, onRefresh, onOpen }) {
             e(
               'div',
               { className: 'dss-group-text' },
-              e('span', null, '本机另存的旧历史 ' + fmtBytes(data.localOtherBytes)),
-              e(
-                'small',
-                { className: 'dss-desc' },
-                '同步分支已不包含、只在这台电脑的同步副本中保留的旧提交，例如早先版本清除历史后留下的同步前备份。新电脑不会下载它们。',
-              ),
+              e('span', null, translate('storage.usage.otherHistory', { size: fmtBytes(data.localOtherBytes) })),
+              e('small', { className: 'dss-desc' }, translate('storage.usage.otherNote')),
             ),
-            pill('回收本机空间…', () => onOpen('localHistory'), { disabled: busy }),
+            pill(translate('storage.usage.reclaim'), () => onOpen('localHistory'), { disabled: busy }),
           )
         : null,
       e(
         'p',
         { className: 'dss-desc' },
         data.branches
-          ? '同步仓库另有项目分支 ' +
-              data.branches.project +
-              ' 个、同步前备份分支 ' +
-              data.branches.backup +
-              ' 个、电脑同步回执 ' +
-              data.branches.device +
-              ' 个' +
-              (data.branches.other ? '、其他分支 ' + data.branches.other + ' 个' : '') +
-              '。新电脑只下载同步分支和仍在用的项目分支。'
-          : '连不上同步仓库，没有统计其他分支。',
+          ? translate('storage.usage.branches', {
+              projects: data.branches.project,
+              backups: data.branches.backup,
+              devices: data.branches.device,
+              other: data.branches.other
+                ? translate('storage.usage.branchesOther', { count: data.branches.other })
+                : '',
+            })
+          : translate('storage.usage.offline'),
       ),
     ),
-    dialogActions('大小按压缩后的存储计算', pill('重新统计', onRefresh, { disabled: busy })),
+    dialogActions(
+      translate('storage.usage.compressed'),
+      pill(translate('storage.usage.refresh'), onRefresh, { disabled: busy }),
+    ),
   );
 }
 
@@ -405,7 +418,7 @@ function HistoryDialog({ busy, onClose, onDone }) {
     setError('');
     try {
       const d = await API.historyRebuild();
-      if (!d?.ok) throw new Error(d?.error || '检查失败，请重试');
+      if (!d?.ok) throw new Error(d?.error || translate('storage.failedCheck'));
       setPreview(d);
     } catch (err) {
       setError(err.message || String(err));
@@ -427,13 +440,15 @@ function HistoryDialog({ busy, onClose, onDone }) {
         retiredDevices: retired,
         deleteBackupBranches: deleteBranches,
       });
-      if (!d?.ok) throw new Error(d?.error || '没有完成，请重新检查');
+      if (!d?.ok) throw new Error(d?.error || translate('storage.failedRetry'));
       onDone(
-        (d.commit ? '同步分支已改为只含当前内容。' : '') +
-          (d.deletedBranches?.length ? '已删除 ' + d.deletedBranches.length + ' 个同步前备份分支。' : '') +
+        (d.commit ? translate('storage.history.doneCommit') : '') +
+          (d.deletedBranches?.length
+            ? translate('storage.history.doneBranches', { count: d.deletedBranches.length })
+            : '') +
           (d.branchError || '') +
           (d.localCleanupError || '') +
-          (d.backup ? '旧历史保留在同步仓库的 ' + d.backup + ' 分支，没有生成本机备份。' : ''),
+          (d.backup ? translate('storage.history.doneBackup', { branch: d.backup }) : ''),
       );
     } catch (err) {
       setError(err.message || String(err));
@@ -446,36 +461,41 @@ function HistoryDialog({ busy, onClose, onDone }) {
   if (confirming)
     return e(
       Modal,
-      { title: '清除历史版本', note: '同步分支将只保留当前内容；旧历史保留在同步仓库的归档分支。', onClose },
+      { title: translate('storage.history.title'), note: translate('storage.history.note'), onClose },
       dialogBody(
         errorLine,
         e(
           'ul',
           { className: 'dss-steps' },
-          e('li', null, '旧历史留在同步仓库的归档分支，不下载、不生成本机备份。'),
-          e('li', null, '把同步仓库中的同步分支换成只含当前内容的一次记录。'),
-          e('li', null, '回收这台电脑同步副本中的旧历史；同步仓库总占用不会因此清零。'),
-          deleteBranches ? e('li', null, '删除 ' + preview.backupBranches.length + ' 个同步前备份分支。') : null,
-          e('li', null, '其他电脑下次同步时自动改用新的历史，各电脑上的数据不变。'),
+          e('li', null, translate('storage.history.stepLocal')),
+          e('li', null, translate('storage.history.stepBranch')),
+          e('li', null, translate('storage.history.stepReclaim')),
+          deleteBranches
+            ? e('li', null, translate('storage.history.stepDelete', { count: preview.backupBranches.length }))
+            : null,
+          e('li', null, translate('storage.history.stepOthers')),
         ),
       ),
       dialogActions(
         '',
-        pill('返回', () => setConfirming(false), { disabled: pending }),
-        pill(pending ? '正在清除…' : '清除', apply, { disabled: blocked, kind: 'danger' }),
+        pill(translate('storage.history.back'), () => setConfirming(false), { disabled: pending }),
+        pill(pending ? translate('storage.history.clearing') : translate('storage.history.clear'), apply, {
+          disabled: blocked,
+          kind: 'danger',
+        }),
       ),
     );
   return e(
     Modal,
     {
-      title: '清除历史版本',
-      note: '清除后，同步分支只保留当前内容，并回收本机旧历史。旧历史仍保留在同步仓库的归档分支。',
+      title: translate('storage.history.title'),
+      note: translate('storage.history.confirmNote'),
       onClose,
     },
     dialogBody(
       errorLine,
       pending && !preview
-        ? e('p', { className: 'dss-desc', role: 'status' }, '正在读取同步仓库与设备回执（最多 2 分钟）…')
+        ? e('p', { className: 'dss-desc', role: 'status' }, translate('storage.history.reading'))
         : null,
       preview
         ? e(
@@ -484,11 +504,10 @@ function HistoryDialog({ busy, onClose, onDone }) {
             e(
               'p',
               { className: 'dss-desc' },
-              '本机已取回 ' +
-                preview.commits +
-                ' 次同步记录' +
-                (preview.shallow ? '（仅当前快照，同步仓库可能有更多历史）' : '') +
-                '。旧历史只保留在同步仓库，不生成完整本机备份。',
+              translate('storage.history.summary', {
+                count: preview.commits,
+                shallow: preview.shallow ? translate('storage.history.shallow') : '',
+              }),
             ),
             preview.blockers.length
               ? e(
@@ -497,15 +516,20 @@ function HistoryDialog({ busy, onClose, onDone }) {
                   e(
                     'p',
                     { className: 'dss-err', role: 'alert' },
-                    '这些电脑还不是 ' +
-                      preview.minVersion +
-                      ' 或更新版本。旧版本会把旧历史重新传回去，请先在它们上面升级并同步一次；不再使用的电脑可以勾选：',
+                    translate('storage.history.blockers', { version: preview.minVersion }),
                   ),
                   ...preview.blockers.map(b =>
                     pickRow({
                       key: b.deviceId,
-                      label: b.deviceName + ' 已不再使用',
-                      detail: b.reason + (b.appliedAt ? ' · 最后同步 ' + new Date(b.appliedAt).toLocaleString() : ''),
+                      label: translate('storage.history.deviceRetired', { name: b.deviceName }),
+                      detail:
+                        b.reason +
+                        (b.appliedAt
+                          ? ' · ' +
+                            translate('storage.history.lastSync', {
+                              time: new Date(b.appliedAt).toLocaleString(),
+                            })
+                          : ''),
                       checked: retired.includes(b.deviceId),
                       disabled: blocked,
                       onChange: on =>
@@ -517,8 +541,10 @@ function HistoryDialog({ busy, onClose, onDone }) {
             preview.backupBranches.length
               ? pickRow({
                   key: 'branches',
-                  label: '同时删除同步仓库中 ' + preview.backupBranches.length + ' 个同步前备份分支',
-                  detail: '同步遇到冲突时保存的云端版本。不删除的话，它们仍占用同步仓库的空间。',
+                  label: translate('storage.history.deleteBranches', {
+                    count: preview.backupBranches.length,
+                  }),
+                  detail: translate('storage.history.deleteBranchesDetail'),
                   checked: deleteBranches,
                   disabled: blocked,
                   onChange: setDeleteBranches,
@@ -528,10 +554,10 @@ function HistoryDialog({ busy, onClose, onDone }) {
         : null,
     ),
     dialogActions(
-      waiting.length ? waiting.length + ' 台电脑需要先升级' : '',
-      pill('关闭', onClose),
-      error ? pill('重新检查', load, { disabled: blocked }) : null,
-      pill('清除…', () => setConfirming(true), {
+      waiting.length ? translate('storage.history.waiting', { count: waiting.length }) : '',
+      pill(translate('storage.close'), onClose),
+      error ? pill(translate('storage.history.recheck'), load, { disabled: blocked }) : null,
+      pill(translate('storage.history.clearEllipsis'), () => setConfirming(true), {
         disabled:
           blocked || !preview || waiting.length > 0 || (preview.commits <= 1 && !preview.shallow && !deleteBranches),
       }),
@@ -549,7 +575,7 @@ function LocalHistoryDialog({ busy, onClose, onDone }) {
     setError('');
     try {
       const d = await API.localHistory();
-      if (!d?.ok) throw new Error(d?.error || '检查失败，请重试');
+      if (!d?.ok) throw new Error(d?.error || translate('storage.failedCheck'));
       setPreview(d);
     } catch (err) {
       setError(err.message || String(err));
@@ -566,15 +592,13 @@ function LocalHistoryDialog({ busy, onClose, onDone }) {
     setError('');
     try {
       const d = await API.reclaimLocalHistory({ previewId: preview.previewId });
-      if (!d?.ok) throw new Error(d?.error || '没有完成，请重新检查');
+      if (!d?.ok) throw new Error(d?.error || translate('storage.failedRetry'));
       onDone(
-        '已删除 ' +
-          d.removed.length +
-          ' 个本机旧备份引用，回收 ' +
-          fmtBytes(d.freedBytes) +
-          '；同步副本现占 ' +
-          fmtBytes(d.totalBytes) +
-          '。',
+        translate('storage.local.done', {
+          removed: d.removed.length,
+          freed: fmtBytes(d.freedBytes),
+          total: fmtBytes(d.totalBytes),
+        }),
       );
     } catch (err) {
       setError(err.message || String(err));
@@ -585,14 +609,14 @@ function LocalHistoryDialog({ busy, onClose, onDone }) {
   return e(
     Modal,
     {
-      title: '回收本机空间',
-      note: '只删除同步仓库仍保留着的旧备份在这台电脑的副本；同步仓库、其他电脑和 DSH 数据都不变。',
+      title: translate('storage.local.title'),
+      note: translate('storage.local.note'),
       onClose,
     },
     dialogBody(
       error ? e('div', { className: 'dss-err', role: 'alert' }, error) : null,
       pending && !preview
-        ? e('p', { className: 'dss-desc', role: 'status' }, '正在核对本机副本与同步仓库中的历史…')
+        ? e('p', { className: 'dss-desc', role: 'status' }, translate('storage.local.reading'))
         : null,
       preview
         ? e(
@@ -601,11 +625,10 @@ function LocalHistoryDialog({ busy, onClose, onDone }) {
             e(
               'p',
               { className: 'dss-desc' },
-              '同步副本共占 ' +
-                fmtBytes(preview.totalBytes) +
-                '，其中当前同步分支 ' +
-                fmtBytes(preview.currentBytes) +
-                '。',
+              translate('storage.local.total', {
+                total: fmtBytes(preview.totalBytes),
+                current: fmtBytes(preview.currentBytes),
+              }),
             ),
             preview.refs.length
               ? e(
@@ -616,24 +639,21 @@ function LocalHistoryDialog({ busy, onClose, onDone }) {
                       'li',
                       { key: r.ref },
                       r.ref.replace(/^refs\/(?:heads|remotes)\//, '') +
-                        ' · 另占 ' +
-                        fmtBytes(r.bytes) +
-                        (r.removable ? ' · 同步仓库已保留，可删除' : ' · ' + r.reason),
+                        translate('storage.local.ref', { size: fmtBytes(r.bytes) }) +
+                        (r.removable ? translate('storage.local.removable') : ' · ' + r.reason),
                     ),
                   ),
                 )
-              : e('p', { className: 'dss-desc' }, '没有占用空间的旧备份引用；可能只是尚未回收的旧对象。'),
-            preview.reflogClean
-              ? null
-              : e('p', { className: 'dss-err' }, '恢复记录中还有未归档的独有提交，暂不能回收。'),
+              : e('p', { className: 'dss-desc' }, translate('storage.local.noRefs')),
+            preview.reflogClean ? null : e('p', { className: 'dss-err' }, translate('storage.local.reflog')),
           )
         : null,
     ),
     dialogActions(
-      removable.length ? '可删除 ' + removable.length + ' 个' : '',
-      pill('关闭', onClose),
-      error ? pill('重新检查', load, { disabled: busy || pending }) : null,
-      pill(pending && preview ? '正在回收…' : '回收', apply, {
+      removable.length ? translate('storage.local.removableCount', { count: removable.length }) : '',
+      pill(translate('storage.close'), onClose),
+      error ? pill(translate('storage.local.recheck'), load, { disabled: busy || pending }) : null,
+      pill(pending && preview ? translate('storage.local.reclaiming') : translate('storage.local.reclaim'), apply, {
         disabled: busy || pending || !preview || !preview.reflogClean || (!removable.length && !preview.otherBytes),
         kind: 'danger',
       }),
@@ -645,16 +665,16 @@ function LocalHistoryDialog({ busy, onClose, onDone }) {
 function backupSummary(scan) {
   const free = scan.items.filter(i => !i.protected).reduce((sum, i) => sum + i.bytes, 0);
   if (scan.backupBytes !== undefined)
-    return (
-      '恢复原件 ' +
-      fmtBytes(scan.backupBytes) +
-      ' · 同步副本 ' +
-      fmtBytes(scan.transportBytes) +
-      ' · 旧版遗留 ' +
-      fmtBytes(scan.legacyBytes) +
-      (free ? '；可清理 ' + fmtBytes(free) : '')
-    );
-  return '共 ' + fmtBytes(scan.totalBytes) + (free ? '，可清理 ' + fmtBytes(free) : '，没有可清理的');
+    return translate('storage.backup.summary', {
+      backup: fmtBytes(scan.backupBytes),
+      transport: fmtBytes(scan.transportBytes),
+      legacy: fmtBytes(scan.legacyBytes),
+      free: free ? translate('storage.backup.free', { size: fmtBytes(free) }) : '',
+    });
+  return translate('storage.backup.total', {
+    size: fmtBytes(scan.totalBytes),
+    free: free ? translate('storage.backup.freeOnly', { size: fmtBytes(free) }) : translate('storage.backup.nothing'),
+  });
 }
 function BackupDialog({ scan, busy, onClose, onRescan }) {
   const [selected, setSelected] = useState([]),
@@ -672,11 +692,11 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
       const data = await task();
       if (!data?.ok) {
         if (data?.results) setResult(data);
-        throw new Error(data?.error || '部分备份没有删除，请看逐项结果');
+        throw new Error(data?.error || translate('storage.backup.partial'));
       }
       return data;
     } catch (err) {
-      setError(err.message || '操作失败，请重试');
+      setError(err.message || translate('storage.backup.failed'));
       return null;
     } finally {
       setPending(false);
@@ -686,30 +706,40 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
   if (result)
     return e(
       Modal,
-      { title: '本机备份', note: '已删除 ' + fmtBytes(result.removedBytes || 0) + '。', onClose },
+      {
+        title: translate('storage.backup.title'),
+        note: translate('storage.backup.deleted', { size: fmtBytes(result.removedBytes || 0) }),
+        onClose,
+      },
       dialogBody(
         errorLine,
         (result.results || []).map(row =>
           e(
             'div',
             { key: row.id, className: 'dss-confirm-row' },
-            e('span', null, row.name || '所选备份'),
+            e('span', null, row.name || translate('storage.backup.selected')),
             e(
               'span',
               { className: row.ok ? 'dss-desc' : 'dss-err' },
-              row.ok ? '已删除' : row.error + (row.retainedPath ? '；仍在 ' + row.retainedPath : ''),
+              row.ok
+                ? translate('storage.backup.deletedRow')
+                : row.error +
+                    (row.retainedPath ? translate('storage.backup.retained', { path: row.retainedPath }) : ''),
             ),
           ),
         ),
       ),
-      dialogActions('', pill('完成', onClose)),
+      dialogActions('', pill(translate('storage.backup.done'), onClose)),
     );
   if (preview)
     return e(
       Modal,
       {
-        title: '删除 ' + preview.items.length + ' 项本机备份',
-        note: '共 ' + fmtBytes(preview.bytes) + '。' + preview.warning,
+        title: translate('storage.backup.deleteTitle', { count: preview.items.length }),
+        note: translate('storage.backup.deleteNote', {
+          size: fmtBytes(preview.bytes),
+          warning: preview.warning,
+        }),
         onClose,
       },
       dialogBody(
@@ -725,7 +755,7 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
         preview.separateConfirmation
           ? pickRow({
               key: 'separate',
-              label: '我已核对所选原件和旧仓库，不再需要其中的独有历史，并已关闭相关编辑',
+              label: translate('storage.backup.confirm'),
               checked: separate,
               disabled: blocked,
               onChange: setSeparate,
@@ -734,9 +764,9 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
       ),
       dialogActions(
         '',
-        pill('返回', () => setPreview(null), { disabled: pending }),
+        pill(translate('storage.backup.back'), () => setPreview(null), { disabled: pending }),
         pill(
-          pending ? '正在删除…' : '永久删除',
+          pending ? translate('storage.backup.deleting') : translate('storage.backup.deleteForever'),
           async () => {
             const data = await perform(() =>
               API.localStorage('apply', { token: preview.token, confirm: true, confirmSeparate: separate }),
@@ -752,7 +782,7 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
   return e(
     Modal,
     {
-      title: '本机存储明细',
+      title: translate('storage.backup.detailTitle'),
       wide: true,
       onClose,
     },
@@ -761,7 +791,7 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
       e(
         'label',
         { className: 'dss-pick' },
-        '保留最近的备份',
+        translate('storage.backup.keepRecent'),
         e(
           'select',
           {
@@ -777,12 +807,12 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
             },
           },
           [
-            [30, '30 天'],
-            [7, '7 天'],
-            [90, '90 天'],
-            [180, '180 天'],
-            [365, '1 年'],
-            [0, '不按时间保留'],
+            [30, translate('storage.backup.days30')],
+            [7, translate('storage.backup.days7')],
+            [90, translate('storage.backup.days90')],
+            [180, translate('storage.backup.days180')],
+            [365, translate('storage.backup.year1')],
+            [0, translate('storage.backup.never')],
           ].map(([value, label]) => e('option', { key: value, value }, label)),
         ),
       ),
@@ -808,7 +838,9 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
               pickRow({
                 key: item.id,
                 label: item.name + ' · ' + fmtBytes(item.bytes),
-                detail: item.protected ? '保留：' + item.reason : item.path,
+                detail: item.protected
+                  ? translate('storage.backup.retainedPrefix', { reason: item.reason })
+                  : item.path,
                 checked: selected.includes(item.id),
                 disabled: blocked || item.protected,
                 onChange: on => togglePick(setSelected, [item.id], on),
@@ -819,10 +851,12 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
       e('p', { className: 'dss-desc' }, scan.note),
     ),
     dialogActions(
-      selected.length ? '已选 ' + selected.length + ' 项 · ' + fmtBytes(bytes) : '',
-      pill('关闭', onClose),
+      selected.length
+        ? translate('storage.backup.selectedCount', { count: selected.length, size: fmtBytes(bytes) })
+        : '',
+      pill(translate('storage.backup.close'), onClose),
       pill(
-        '删除…',
+        translate('storage.backup.deleteEllipsis'),
         async () => {
           setSeparate(false);
           const data = await perform(() => API.localStorage('preview', { ids: selected }));
@@ -838,10 +872,11 @@ function BackupDialog({ scan, busy, onClose, onRescan }) {
 // Older versions uploaded machine-only files. They leave the shared copy only after
 // every computer in use runs a version that keeps its own copy.
 function remoteSummary(preview) {
-  if (!preview.files.length) return '没有';
-  return (
-    preview.files.length + ' 个' + (preview.blockers.length ? '，' + preview.blockers.length + ' 台电脑需要先升级' : '')
-  );
+  if (!preview.files.length) return translate('storage.remote.none');
+  return translate('storage.remote.count', {
+    count: preview.files.length,
+    blockers: preview.blockers.length ? translate('storage.remote.blockers', { count: preview.blockers.length }) : '',
+  });
 }
 function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
   const [retired, setRetired] = useState([]),
@@ -855,8 +890,8 @@ function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
     setError('');
     try {
       const data = await API.applyRemoteCleanup({ previewId: preview.previewId, retiredDevices: retired });
-      if (!data?.ok) throw new Error(data?.error || '没有完成，请重新检查');
-      onDone('已从同步仓库移除 ' + data.removed + ' 个旧文件；各电脑上的这些文件留在原处。');
+      if (!data?.ok) throw new Error(data?.error || translate('storage.failedRetry'));
+      onDone(translate('storage.remote.removedDone', { count: data.removed }));
     } catch (err) {
       setError(err.message || String(err));
     } finally {
@@ -868,8 +903,8 @@ function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
     return e(
       Modal,
       {
-        title: '从同步仓库移除 ' + preview.files.length + ' 个旧文件',
-        note: '同步一次，把它们从同步仓库的最新版本中删除。每台电脑上的这些文件留在原处。',
+        title: translate('storage.remote.removeTitle', { count: preview.files.length }),
+        note: translate('storage.remote.removeNote'),
         onClose,
       },
       dialogBody(
@@ -878,15 +913,18 @@ function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
       ),
       dialogActions(
         '',
-        pill('返回', () => setConfirming(false), { disabled: pending }),
-        pill(pending ? '正在同步…' : '移除', apply, { disabled: blocked, kind: 'danger' }),
+        pill(translate('storage.remote.back'), () => setConfirming(false), { disabled: pending }),
+        pill(pending ? translate('storage.remote.syncing') : translate('storage.remote.remove'), apply, {
+          disabled: blocked,
+          kind: 'danger',
+        }),
       ),
     );
   return e(
     Modal,
     {
-      title: '云端旧文件',
-      note: '旧版本上传过的插件清单、备份、脚本等本机文件，现在不再同步。',
+      title: translate('storage.remote.title'),
+      note: translate('storage.remote.note'),
       onClose,
     },
     dialogBody(
@@ -898,15 +936,17 @@ function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
             e(
               'p',
               { className: 'dss-err', role: 'alert' },
-              '这些电脑还不是 ' +
-                preview.minVersion +
-                ' 或更新版本。旧版本会把云端移除当作删除本机文件，请先在它们上面升级并同步一次；不再使用的电脑可以勾选：',
+              translate('storage.remote.blockers', { version: preview.minVersion }),
             ),
             ...preview.blockers.map(b =>
               pickRow({
                 key: b.deviceId,
-                label: b.deviceName + ' 已不再使用',
-                detail: b.reason + (b.appliedAt ? ' · 最后同步 ' + new Date(b.appliedAt).toLocaleString() : ''),
+                label: translate('storage.remote.deviceRetired', { name: b.deviceName }),
+                detail:
+                  b.reason +
+                  (b.appliedAt
+                    ? ' · ' + translate('storage.remote.lastSync', { time: new Date(b.appliedAt).toLocaleString() })
+                    : ''),
                 checked: retired.includes(b.deviceId),
                 disabled: blocked,
                 onChange: on => setRetired(old => (on ? [...old, b.deviceId] : old.filter(id => id !== b.deviceId))),
@@ -914,13 +954,15 @@ function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
             ),
           )
         : null,
-      e('h3', { className: 'dss-subtitle' }, preview.files.length + ' 个文件'),
+      e('h3', { className: 'dss-subtitle' }, translate('storage.remote.files', { count: preview.files.length })),
       preview.files.map(file => e('div', { key: file, className: 'dss-confirm-row' }, e('code', null, file))),
     ),
     dialogActions(
-      waiting.length ? waiting.length + ' 台电脑需要先升级' : '',
-      pill('关闭', onClose),
-      pill('移除…', () => setConfirming(true), { disabled: blocked || waiting.length > 0 }),
+      waiting.length ? translate('storage.remote.waiting', { count: waiting.length }) : '',
+      pill(translate('storage.remote.close'), onClose),
+      pill(translate('storage.remote.removeEllipsis'), () => setConfirming(true), {
+        disabled: blocked || waiting.length > 0,
+      }),
     ),
   );
 }
@@ -929,44 +971,51 @@ function RemoteFilesDialog({ preview, busy, onClose, onDone }) {
 const STORAGE_ROWS = [
   {
     key: 'sessions',
-    title: '同步的会话',
+    title: 'storage.row.sessions',
     remote: true,
-    action: '明细',
+    action: 'storage.action.detail',
     load: () => API.sessions(),
     summary: sessionsSummary,
   },
-  { key: 'usage', title: '同步仓库', remote: true, action: '明细', load: () => API.repoUsage(), summary: usageSummary },
+  {
+    key: 'usage',
+    title: 'storage.row.usage',
+    remote: true,
+    action: 'storage.action.detail',
+    load: () => API.repoUsage(),
+    summary: usageSummary,
+  },
   {
     key: 'backups',
-    title: '本机存储',
+    title: 'storage.row.backups',
     remote: false,
-    action: '明细',
+    action: 'storage.action.detail',
     load: () => API.localStorage(),
     summary: backupSummary,
   },
   {
     key: 'remoteFiles',
-    title: '云端旧文件',
+    title: 'storage.row.remoteFiles',
     remote: true,
-    action: '明细',
+    action: 'storage.action.detail',
     load: () => API.remoteCleanup(),
     summary: remoteSummary,
     empty: data => !data.files.length,
   },
 ];
-const storageTitle = '同步仓库与本机存储（实验性）';
+const storageTitle = 'storage.storageTitle';
 function StoragePage() {
   const { busy, status, statusError, refresh } = useSync();
   return e(
     ManagementPage,
-    { title: storageTitle },
+    { title: translate(storageTitle) },
     status
       ? e(StorageOverview, { busy, remote: Boolean(status.remote), onRecovered: refresh })
       : e(
           'p',
           { role: statusError ? 'alert' : 'status' },
-          statusError || '正在读取…',
-          statusError ? pill('重新读取', refresh) : null,
+          statusError || translate('storage.reading'),
+          statusError ? pill(translate('storage.reload'), refresh) : null,
         ),
   );
 }
@@ -983,7 +1032,7 @@ function StorageOverview({ busy, remote, onRecovered }) {
         let value;
         try {
           const data = await STORAGE_ROWS.find(row => row.key === key).load();
-          value = data?.ok ? { data } : { error: data?.error || '检查失败，请重试' };
+          value = data?.ok ? { data } : { error: data?.error || translate('storage.checkFailed') };
         } catch (err) {
           value = { error: err.message || String(err) };
         }
@@ -1008,11 +1057,11 @@ function StorageOverview({ busy, remote, onRecovered }) {
     open?.key === 'recovery'
       ? e(
           Modal,
-          { title: '找回同步前的内容', wide: true, onClose: close },
+          { title: translate('storage.recoveryTitle'), wide: true, onClose: close },
           dialogBody(
             e('div', { className: 'dss-wrap' }, e(RecoveryCenter, { busy, embedded: true, onChanged: onRecovered })),
           ),
-          dialogActions('', pill('返回存储管理', close)),
+          dialogActions('', pill(translate('storage.backToStorage'), close)),
         )
       : open?.key === 'history'
         ? e(HistoryDialog, { ...dialogProps, onDone: done(['usage', 'backups']) })
@@ -1040,14 +1089,14 @@ function StorageOverview({ busy, remote, onRecovered }) {
         return e(
           'div',
           { key: row.key, className: 'dss-storage-row', 'data-storage-row': row.key },
-          e('span', { className: 'dss-storage-title' }, row.title),
+          e('span', { className: 'dss-storage-title' }, translate(row.title)),
           loading[row.key]
-            ? e('span', { className: 'dss-desc' }, '正在检查…')
+            ? e('span', { className: 'dss-desc' }, translate('storage.checking'))
             : result?.error
               ? e('span', { className: 'dss-err', role: 'alert' }, result.error)
               : e('span', { className: 'dss-desc' }, ready ? row.summary(result.data) : ''),
           result?.error && !loading[row.key]
-            ? pill('重试', () => load([row.key]), { disabled: busy })
+            ? pill(translate('storage.retry'), () => load([row.key]), { disabled: busy })
             : ready && !row.empty?.(result.data)
               ? e(
                   'button',
@@ -1058,7 +1107,7 @@ function StorageOverview({ busy, remote, onRecovered }) {
                     'aria-expanded': row.key === 'usage' ? open?.key === 'usage' : undefined,
                     onClick: () => setOpen(row.key === 'usage' && open?.key === 'usage' ? null : { key: row.key }),
                   },
-                  row.key === 'usage' && open?.key === 'usage' ? '收起' : row.action,
+                  row.key === 'usage' && open?.key === 'usage' ? translate('storage.collapse') : translate(row.action),
                 )
               : e('span'),
         );
@@ -1075,7 +1124,7 @@ function StorageOverview({ busy, remote, onRecovered }) {
     e(
       'div',
       { className: 'dss-actions' },
-      pill('找回同步前的内容', () => setOpen({ key: 'recovery' })),
+      pill(translate('storage.recoveryTitle'), () => setOpen({ key: 'recovery' })),
     ),
     dialog,
   );

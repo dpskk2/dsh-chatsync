@@ -6,13 +6,17 @@ function TransferReview({ review, busy, collapsed, onExpand, onConfirm, onDismis
     return e(
       'div',
       { className: 'dss-storage-head' },
-      e('span', { role: 'status' }, '缺少文件，待处理'),
-      pill('处理缺少文件', onExpand),
+      e('span', { role: 'status' }, translate('review.missingPending')),
+      pill(translate('review.handleMissing'), onExpand),
     );
   return e(
     'div',
-    { className: 'dss-review', role: 'region', 'aria-label': missingFiles ? '本机缺少已同步的文件' : '同步预览' },
-    missingFiles ? e('h3', null, '本机缺少已同步的文件') : null,
+    {
+      className: 'dss-review',
+      role: 'region',
+      'aria-label': missingFiles ? translate('review.missingAria') : translate('review.previewAria'),
+    },
+    missingFiles ? e('h3', null, translate('review.missingTitle')) : null,
     e('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, review.summary),
     e(
       'div',
@@ -38,13 +42,13 @@ function TransferReview({ review, busy, collapsed, onExpand, onConfirm, onDismis
           disabled: Boolean(busy),
           onClick: () => onConfirm(review.id),
         },
-        busy && !missingFiles ? '正在继续…' : review.confirmLabel || '确认并继续',
+        busy && !missingFiles ? translate('review.continuing') : review.confirmLabel || translate('review.confirm'),
       ),
       missingFiles && typeof onDismiss === 'function'
         ? e(
             'button',
             { type: 'button', className: 'dss-pill dss-review-dismiss', disabled: Boolean(busy), onClick: onDismiss },
-            '暂不处理',
+            translate('review.notNow'),
           )
         : null,
     ),
@@ -52,7 +56,13 @@ function TransferReview({ review, busy, collapsed, onExpand, onConfirm, onDismis
       ? e(
           'details',
           null,
-          e('summary', null, review.counts.deleted > review.sampleFiles.length ? '查看部分文件' : '查看文件'),
+          e(
+            'summary',
+            null,
+            review.counts.deleted > review.sampleFiles.length
+              ? translate('review.viewSome')
+              : translate('review.viewFiles'),
+          ),
           e(
             'ul',
             null,
@@ -71,11 +81,11 @@ function useStartupState() {
     if (pending.current) return pending.current;
     pending.current = API.startupState()
       .then(d => {
-        if (!d?.ok) throw new Error(d?.error || '无法读取同步状态');
+        if (!d?.ok) throw new Error(d?.error || translate('error.readStatus'));
         setSnapshot(d);
         setConnectionError('');
       })
-      .catch(err => setConnectionError(err.message || '状态连接暂时中断'))
+      .catch(err => setConnectionError(err.message || translate('error.statusConnection')))
       .finally(() => {
         pending.current = null;
       });
@@ -100,20 +110,20 @@ function StartupProgress({ progress, phase }) {
   const t = transferring ? p.transfer : null;
   const title =
     phase === 'cancelling'
-      ? '正在停止'
+      ? translate('sup.stopping')
       : phase === 'restarting'
-        ? '正在重新打开 DSH'
+        ? translate('sup.restarting')
         : waiting
-          ? '另一端正在同步'
+          ? translate('sup.otherSide')
           : t?.op === 'push'
-            ? '正在上传本机变化'
+            ? translate('sup.uploading')
             : t
-              ? '正在下载其他电脑的数据'
+              ? translate('sup.downloading')
               : p.stage === 'verify'
-                ? '正在连接同步仓库'
+                ? translate('sup.connecting')
                 : transferring
-                  ? '正在获取同步数据'
-                  : '正在核对本机与云端变化';
+                  ? translate('sup.fetching')
+                  : translate('sup.checking');
   const quiet = now - (t?.at || p.at || p.startedAt || now) > 20000;
   return e(
     'div',
@@ -125,52 +135,70 @@ function StartupProgress({ progress, phase }) {
           className: 'dss-bar-pending',
           role: 'progressbar',
           'aria-label': title,
-          'aria-valuetext': '进行中，当前步骤无法计算百分比',
+          'aria-valuetext': translate('sup.indeterminate'),
         })
       : null,
     !t || t.pct === 100
       ? e(
           'div',
           { className: 'dss-startup-meta' },
-          waiting ? '正在等待另一端完成同步。' : t?.pct === 100 ? '正在校验收到的数据。' : p.label || '正在检查…',
+          waiting
+            ? translate('sup.waitingOther')
+            : t?.pct === 100
+              ? translate('sup.verifying')
+              : p.label || translate('sup.checkingShort'),
         )
       : null,
-    quiet ? e('div', { className: 'dss-startup-meta', role: 'status' }, '20 秒未收到新进度。') : null,
+    quiet ? e('div', { className: 'dss-startup-meta', role: 'status' }, translate('sup.quiet')) : null,
     p.startedAt
-      ? e('div', { className: 'dss-startup-meta' }, e(ElapsedText, { startedAt: p.startedAt, prefix: '本轮已用时 ' }))
+      ? e(
+          'div',
+          { className: 'dss-startup-meta' },
+          e(ElapsedText, { startedAt: p.startedAt, prefix: translate('sup.elapsedPrefix') }),
+        )
       : null,
   );
 }
 function SyncIssues({ issues, detail }) {
   const [copied, setCopied] = useState('');
+  const [copyFailed, setCopyFailed] = useState(false);
   if (!issues?.length) return null;
   const copy = async issue => {
     try {
       await navigator.clipboard.writeText(issue.location || issue.file);
       setCopied(issue.location || issue.file);
+      setCopyFailed(false);
     } catch {
-      setCopied('复制失败，请选中文件位置复制。');
+      setCopied('');
+      setCopyFailed(true);
     }
   };
   return e(
     'div',
-    { className: 'dss-startup-panel dss-issues', role: 'region', 'aria-label': '同步问题详情' },
-    e('strong', null, '问题详情 · ' + issues.length + ' 项'),
+    { className: 'dss-startup-panel dss-issues', role: 'region', 'aria-label': translate('issue.aria') },
+    e('strong', null, translate('issue.title', { count: issues.length })),
     ...issues.map((issue, index) =>
       e(
         'div',
         { className: 'dss-issue', key: index },
-        e('b', null, (issue.scope || '同步') + (issue.category ? ' · ' + issue.category : '')),
+        e('b', null, (issue.scope || translate('issue.scope')) + (issue.category ? ' · ' + issue.category : '')),
         e('div', null, issue.reason),
         issue.file
-          ? e('code', null, issue.file + (issue.lines?.length ? ' · 第 ' + issue.lines.join('、') + ' 行' : ''))
+          ? e(
+              'code',
+              null,
+              issue.file +
+                (issue.lines?.length
+                  ? translate('issue.line', { lines: issue.lines.join(translate('detail.listSeparator')) })
+                  : ''),
+            )
           : null,
         e('div', { className: 'dss-startup-meta' }, issue.action),
         issue.detail?.length
           ? e(
               'details',
               null,
-              e('summary', null, 'Git 原文' + (issue.code ? ' · ' + issue.code : '')),
+              e('summary', null, translate('issue.gitRaw') + (issue.code ? ' · ' + issue.code : '')),
               e(
                 'code',
                 { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } },
@@ -182,23 +210,23 @@ function SyncIssues({ issues, detail }) {
           ? e(
               'details',
               null,
-              e('summary', null, '文件位置'),
+              e('summary', null, translate('issue.location')),
               e('code', null, issue.location),
               e(
                 'button',
                 { type: 'button', className: 'dss-pill', onClick: () => copy(issue) },
-                copied === (issue.location || issue.file) ? '已复制位置' : '复制位置',
+                copied === (issue.location || issue.file) ? translate('issue.copied') : translate('issue.copy'),
               ),
             )
           : null,
       ),
     ),
-    copied.startsWith('复制失败') ? e('div', { role: 'status' }, copied) : null,
+    copyFailed ? e('div', { role: 'status' }, translate('issue.copyFailed')) : null,
     detail
       ? e(
           'details',
           { 'data-sync-technical': true },
-          e('summary', null, '查看技术记录'),
+          e('summary', null, translate('issue.technical')),
           e(
             'pre',
             { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '12px' } },
@@ -220,11 +248,14 @@ function installSendProtection(conversation) {
     try {
       state = await API.maySend(session.sessionId);
     } catch (error) {
-      state = { allowed: false, message: error.message + '，消息未发送。输入内容和附件已保留。' };
+      state = { allowed: false, message: error.message + translate('send.failSuffix') };
     }
     if (state.ok !== true || !state.allowed) {
-      showSendBlock({ sessionId: session.sessionId, message: state.message || '这条会话尚未完成同步，消息未发送。' });
-      return { kind: 'error', text: state.message || '同步完成后请再次发送。' };
+      showSendBlock({
+        sessionId: session.sessionId,
+        message: state.message || translate('send.pending'),
+      });
+      return { kind: 'error', text: state.message || translate('send.retry') };
     }
     const outcome = await original.call(this, session, ...args);
     // The host repeats the check at admission, so a concurrent import cannot
@@ -293,37 +324,31 @@ function StartupSyncOverlay() {
   return e(
     Modal,
     {
-      label: '发送前同步检查',
-      title: attempt.ready ? '这条会话已完成同步' : '这条会话还不能发送',
+      label: translate('send.label'),
+      title: attempt.ready ? translate('send.doneTitle') : translate('send.blockedTitle'),
       onClose: () => setAttempt(null),
     },
     dialogBody(
-      e(
-        'p',
-        { role: 'status' },
-        attempt.ready ? '请先查看最新对话，再次发送。输入内容和附件已保留。' : attempt.message,
-      ),
+      e('p', { role: 'status' }, attempt.ready ? translate('send.ready') : attempt.message),
       !attempt.ready && s?.phase === 'running'
         ? e(StartupProgress, { progress: snapshot.progress, phase: s.phase })
         : null,
       !attempt.ready && s?.issues?.length ? e(SyncIssues, { issues: s.issues, detail: s.detail }) : null,
-      !attempt.ready && s?.phase === 'pending'
-        ? e('p', null, '这条会话正在使用中。可先使用新会话，重新打开 DSH 后继续同步旧会话。')
-        : null,
-      connectionError || feedback ? e('p', { role: 'alert' }, feedback || '状态连接暂时中断，正在重连。') : null,
+      !attempt.ready && s?.phase === 'pending' ? e('p', null, translate('send.inUse')) : null,
+      connectionError || feedback ? e('p', { role: 'alert' }, feedback || translate('send.reconnecting')) : null,
     ),
     dialogActions(
       '',
       e(
         'button',
         { type: 'button', className: 'dss-pill', onClick: () => setAttempt(null) },
-        attempt.ready ? '返回会话，查看更新' : '返回编辑',
+        attempt.ready ? translate('send.back') : translate('send.backEdit'),
       ),
       !attempt.ready && s?.phase !== 'running'
         ? e(
             'button',
             { type: 'button', className: 'dss-pill dss-primary', disabled: actionPending, onClick: retry },
-            actionPending ? '正在重试…' : '重试同步',
+            actionPending ? translate('send.retrying') : translate('send.retryAction'),
           )
         : null,
     ),
@@ -405,19 +430,19 @@ function UpdateNotice(props) {
   if (!enabled || !visible || !data || (props.startup && (props.busy || !pos))) return null;
   const nativeUpdate = data.nativeUpdate === true && typeof navigation?.openBundle === 'function';
   const onWindows = data.platform === undefined || data.platform === 'win32';
-  const shellName = onWindows ? ' PowerShell ' : '“终端”';
+  const shellName = translate(onWindows ? 'update.shellPowerShell' : 'update.shellTerminal');
   const updateStep =
     data.hostKind === 'desktop'
-      ? '执行前先完全退出桌面应用（' + (onWindows ? '含托盘' : '按 Command+Q') + '），更新后重新打开。'
-      : '更新后重新启动 DSH。';
+      ? translate(onWindows ? 'update.stepDesktopTray' : 'update.stepDesktopQuit')
+      : translate('update.stepWeb');
   const copy = async () => {
     try {
       await window.navigator.clipboard.writeText(data.command);
       setCopyFailed(false);
-      setFeedback('已复制更新代码，请打开' + shellName + '粘贴并按回车。' + updateStep);
+      setFeedback(translate('update.copied', { shell: shellName, step: updateStep }));
     } catch {
       setCopyFailed(true);
-      setFeedback('复制失败，请手动复制下方代码，到' + shellName + '粘贴执行。' + updateStep);
+      setFeedback(translate('update.copyFailed', { shell: shellName, step: updateStep }));
     }
   };
   const openUpdate = () => {
@@ -425,7 +450,7 @@ function UpdateNotice(props) {
       navigation.openBundle(data.packageName);
       if (props.startup) setVisible(false);
     } catch {
-      setFeedback('请从侧边栏打开「插件」，找到 ChatSync 后更新。');
+      setFeedback(translate('update.openPlugin'));
     }
   };
   const content = e(
@@ -434,7 +459,9 @@ function UpdateNotice(props) {
     e(
       'div',
       { className: 'dss-update-requirement' },
-      data.dshRequirement ? '需要 DSH ' + data.dshRequirement : 'DSH 版本要求：未声明',
+      data.dshRequirement
+        ? translate('update.requires', { version: data.dshRequirement })
+        : translate('update.undeclared'),
     ),
     e(
       'div',
@@ -442,7 +469,7 @@ function UpdateNotice(props) {
       e(
         'button',
         { type: 'button', className: 'dss-btn', onClick: nativeUpdate ? openUpdate : copy },
-        nativeUpdate ? '前往插件页更新' : '复制更新代码',
+        nativeUpdate ? translate('update.goUpdate') : translate('update.copyCode'),
       ),
     ),
     feedback
@@ -459,7 +486,7 @@ function UpdateNotice(props) {
     {
       className: 'dss-update' + (props.startup ? ' dss-update-popup' : ''),
       style: props.startup ? pos : { marginBottom: '16px' },
-      'aria-label': 'ChatSync 更新提醒',
+      'aria-label': translate('update.aria'),
       onKeyDown: event => {
         if (props.startup && event.key === 'Escape') setVisible(false);
       },
@@ -471,13 +498,13 @@ function UpdateNotice(props) {
           e(
             'div',
             { className: 'dss-update-heading' },
-            e('h2', null, 'ChatSync 有新版本 · ' + data.latestVersion),
+            e('h2', null, translate('update.newVersion', { version: data.latestVersion })),
             e(
               'button',
               {
                 type: 'button',
                 className: 'dss-update-close',
-                'aria-label': '关闭更新提醒',
+                'aria-label': translate('update.closeAria'),
                 onClick: () => setVisible(false),
               },
               e('span', { className: 'dss-close-mark', 'aria-hidden': true }),
@@ -485,6 +512,15 @@ function UpdateNotice(props) {
           ),
           content,
         )
-      : e('details', null, e('summary', null, 'ChatSync 有新版本 · ' + data.latestVersion + ' · 查看更新'), content),
+      : e(
+          'details',
+          null,
+          e(
+            'summary',
+            null,
+            translate('update.newVersion', { version: data.latestVersion }) + ' · ' + translate('update.viewUpdate'),
+          ),
+          content,
+        ),
   );
 }

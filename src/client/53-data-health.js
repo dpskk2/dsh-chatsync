@@ -48,7 +48,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
       if (!alive) return;
       setScan(d);
       if (d.queued) {
-        setMessage('已有已确认的修复安排。请使用下方“关闭并修复”执行；若要更换方案，先取消原安排再重新检查。');
+        setMessage(translate('health.confirmedExists'));
         return;
       }
       if (initialIssueKey && d.issues.some(issue => issue.key === initialIssueKey)) {
@@ -70,27 +70,23 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
   const items = grouping ? scan?.ungroupedSessions || [] : scan?.issues || [];
   return e(
     'section',
-    { className: 'dss-sec', 'aria-label': grouping ? '未分组会话处理' : '检查与修复' },
+    { className: 'dss-sec', 'aria-label': translate(grouping ? 'health.ariaGrouping' : 'health.ariaCheck') },
     grouping && scan && !items.length
       ? null
-      : e(
-          'p',
-          { className: 'dss-desc' },
-          grouping ? '选择会话，再选择要放入的项目。' : '检查会话未分组、消息打不开和项目归属不对的问题。',
-        ),
+      : e('p', { className: 'dss-desc' }, translate(grouping ? 'health.groupingHint' : 'health.checkHint')),
     scan?.verificationPending
       ? e(
           'div',
-          { className: 'dss-guide', role: 'region', 'aria-label': '核对修复结果' },
-          e('h2', { className: 'dss-section-title' }, '检查修复结果'),
+          { className: 'dss-guide', role: 'region', 'aria-label': translate('health.verifyAria') },
+          e('h2', { className: 'dss-section-title' }, translate('health.verifyTitle')),
           e(
             'ol',
             null,
-            e('li', null, '回到左侧项目和会话列表，找到刚修复的会话，确认它位于你预期的项目中，且没有重复或遗漏。'),
-            e('li', null, '打开这些会话，查看最近几条消息，确认正文完整；有附件时，点开确认能正常查看。'),
-            e('li', null, '检查无误后回到这里，点击「已检查修复结果，允许同步」，再点上方「立即同步」。'),
+            e('li', null, translate('health.verifyStep1')),
+            e('li', null, translate('health.verifyStep2')),
+            e('li', null, translate('health.verifyStep3')),
           ),
-          e('p', { className: 'dss-desc' }, '如果消息仍有缺失或项目归属不对，可在下方继续检查，或查看撤销修复的方案。'),
+          e('p', { className: 'dss-desc' }, translate('health.verifyFallback')),
           e(
             'button',
             {
@@ -106,14 +102,14 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                 }
               },
             },
-            '已检查修复结果，允许同步',
+            translate('health.allowSync'),
           ),
         )
       : null,
     e(
       'button',
       { type: 'button', className: 'dss-pill', disabled: busy || pending, onClick: inspect },
-      pending ? '正在检查…' : scan ? '重新检查' : '检查本机数据',
+      pending ? translate('health.checking') : scan ? translate('health.recheck') : translate('health.check'),
     ),
     scan
       ? e(
@@ -124,20 +120,20 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
             { className: 'dss-desc', role: 'status' },
             grouping
               ? items.length
-                ? '有 ' + items.length + ' 个未分组会话。'
-                : '没有需要修复的未分组会话。'
+                ? translate('health.ungroupedCount', { count: items.length })
+                : translate('health.noUngrouped')
               : scan.issues.length
-                ? '发现 ' + scan.issues.length + ' 项会话问题。'
-                : '检查完成，未发现会话问题。',
+                ? translate('health.issueCount', { count: scan.issues.length })
+                : translate('health.noIssues'),
           ),
           grouping && (scan.ordinaryUngroupedSessions?.length || scan.archivedUngroupedSessions?.length)
             ? e(
                 'div',
                 { className: 'dss-stack' },
-                e('p', { className: 'dss-desc' }, '删除工作区后留下的会话属于正常未分组；归档会话也不需要修复。'),
+                e('p', { className: 'dss-desc' }, translate('health.normalNote')),
                 [
-                  ['正常未分组', scan.ordinaryUngroupedSessions],
-                  ['未分组中的归档会话', scan.archivedUngroupedSessions],
+                  [translate('health.normalUngrouped'), scan.ordinaryUngroupedSessions],
+                  [translate('health.archivedUngrouped'), scan.archivedUngroupedSessions],
                 ].map(([label, sessions]) =>
                   sessions?.length
                     ? e(
@@ -162,7 +158,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                   className: 'dss-pill',
                   onClick: onGrouping || (() => openRepairPage({ mode: 'grouping' })),
                 },
-                '处理 ' + scan.ungroupedSessions.length + ' 个未分组会话',
+                translate('health.processUngrouped', { count: scan.ungroupedSessions.length }),
               )
             : null,
           e(
@@ -173,16 +169,18 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                 'article',
                 { key: issue.key, className: 'dss-sec' },
                 e('div', { className: 'dss-h' }, issue.title || issue.message),
-                grouping ? e('p', { className: 'dss-desc' }, '原项目文件夹：' + issue.cwd) : null,
+                grouping
+                  ? e('p', { className: 'dss-desc' }, translate('health.originalCwd', { path: issue.cwd }))
+                  : null,
                 !grouping && issue.title ? e('p', { className: 'dss-desc' }, issue.message) : null,
-                e('details', null, e('summary', null, '查看记录位置'), e('code', null, issue.file || issue.sessionId)),
+                e(
+                  'details',
+                  null,
+                  e('summary', null, translate('health.viewRecord')),
+                  e('code', null, issue.file || issue.sessionId),
+                ),
                 issue.kind === 'relocate'
-                  ? e(
-                      'p',
-                      { className: 'dss-desc' },
-                      '原项目文件夹在这台电脑上不可用。阅读聊天不受影响；继续处理项目文件时，请选择文件已准备好的本机项目。原目录：' +
-                        issue.cwd,
-                    )
+                  ? e('p', { className: 'dss-desc' }, translate('health.unavailableCwd', { path: issue.cwd }))
                   : null,
                 issue.kind !== 'missing' || issue.file
                   ? e(
@@ -193,7 +191,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                         disabled: busy || pending,
                         onClick: () => show({ key: issue.key, ...(grouping ? { relocate: true } : {}) }),
                       },
-                      grouping ? '查看处理方案' : issue.action,
+                      grouping ? translate('health.viewPlan') : issue.action,
                     )
                   : e('p', null, issue.action),
                 !grouping && issue.kind === 'membership' && !issue.archived
@@ -205,7 +203,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                         disabled: busy || pending,
                         onClick: () => show({ key: issue.key, relocate: true }),
                       },
-                      '改到其他本机项目继续',
+                      translate('health.continueOther'),
                     )
                   : null,
               ),
@@ -215,12 +213,8 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
             ? e(
                 'details',
                 { className: 'dss-utility-card' },
-                e('summary', null, '撤销之前的修复'),
-                e(
-                  'p',
-                  { className: 'dss-desc' },
-                  '修复结果不符合预期时，可以恢复到修复前的状态。先查看方案，再确认执行。',
-                ),
+                e('summary', null, translate('health.undoRepair')),
+                e('p', { className: 'dss-desc' }, translate('health.undoHint')),
                 scan.repairBackups.map(backup =>
                   e(
                     'div',
@@ -238,7 +232,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                         disabled: busy || pending,
                         onClick: () => show({ backupId: backup.id }),
                       },
-                      '查看撤销方案',
+                      translate('health.viewUndo'),
                     ),
                   ),
                 ),
@@ -249,28 +243,34 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
     preview
       ? e(
           'div',
-          { className: 'dss-guide', ref: previewRef, tabIndex: -1, role: 'region', 'aria-label': '历史数据修复预览' },
-          e('h2', { className: 'dss-section-title' }, '处理方案'),
+          {
+            className: 'dss-guide',
+            ref: previewRef,
+            tabIndex: -1,
+            role: 'region',
+            'aria-label': translate('health.previewAria'),
+          },
+          e('h2', { className: 'dss-section-title' }, translate('health.plan')),
           e('p', null, preview.warning),
           preview.issue?.cwd
             ? e(
                 'p',
                 { className: 'dss-desc' },
                 preview.relocation
-                  ? '原会话使用的目录：' +
-                      preview.issue.cwd +
-                      (preview.suggestedPath ? '；已匹配本机项目：' + preview.suggestedPath : '')
-                  : '当前登记：' +
-                      (preview.issue.currentProjects || []).map(ws => ws.title).join('、') +
-                      '；建议按原始目录归位：' +
-                      preview.issue.cwd,
+                  ? translate('health.originalDir', { path: preview.issue.cwd }) +
+                      (preview.suggestedPath ? translate('health.matchedProject', { path: preview.suggestedPath }) : '')
+                  : translate('health.currentRegistered', {
+                      path: (preview.issue.currentProjects || [])
+                        .map(ws => ws.title)
+                        .join(translate('detail.listSeparator')),
+                    }) + translate('health.suggestedPath', { path: preview.issue.cwd }),
               )
             : null,
           preview.relocation
             ? e(
                 'label',
                 { className: 'dss-field' },
-                '将此会话放入哪个本机项目？',
+                translate('health.chooseProject'),
                 e(
                   'select',
                   {
@@ -278,7 +278,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                     value: repairWorkspace,
                     onChange: ev => setRepairWorkspace(ev.target.value),
                   },
-                  e('option', { value: '' }, '请选择本机项目'),
+                  e('option', { value: '' }, translate('health.chooseLocal')),
                   (preview.workspaces || []).map(ws => e('option', { key: ws.id, value: ws.id }, ws.title)),
                 ),
                 e(
@@ -305,7 +305,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                       }
                     },
                   },
-                  '在本机项目继续会话',
+                  translate('health.continueInProject'),
                 ),
               )
             : null,
@@ -313,11 +313,11 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
             ? e(
                 'label',
                 { className: 'dss-field' },
-                '也可重建为手动连接（先备份原配置）',
+                translate('health.rebuildManual'),
                 e('input', {
                   className: 'dss-input',
                   value: repairRemote,
-                  placeholder: '私有 Git 仓库地址；留空表示暂不连接',
+                  placeholder: translate('health.privateAddress'),
                   onChange: ev => setRepairRemote(ev.target.value),
                 }),
                 e(
@@ -328,7 +328,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                     disabled: busy || pending,
                     onClick: () => show({ key: preview.issue.key, replacementConfig: { remote: repairRemote } }),
                   },
-                  '预览重建手动配置',
+                  translate('health.previewManual'),
                 ),
               )
             : null,
@@ -342,7 +342,8 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                 disabled: busy || pending,
                 onClick: () => show({ key: preview.issue.key, candidateHash: candidate.hash }),
               },
-              candidate.source + (candidate.records != null ? ' · ' + candidate.records + ' 行记录' : ''),
+              candidate.source +
+                (candidate.records != null ? translate('health.records', { count: candidate.records }) : ''),
             ),
           ),
           (preview.choices || []).map(file =>
@@ -355,7 +356,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                 disabled: busy || pending,
                 onClick: () => show({ key: preview.issue.key, selectedFile: file }),
               },
-              '保留 ' + file,
+              translate('health.keepFile', { file }),
             ),
           ),
           (preview.files || []).map(file => e('p', { key: file.file }, file.file)),
@@ -367,7 +368,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                   className: 'dss-pill dss-primary',
                   disabled: busy || pending,
                   onClick: async () => {
-                    if (!window.confirm(preview.warning + '\n\n安排这次修复？完全退出 DSH 后执行。')) return;
+                    if (!window.confirm(translate('health.arrangeConfirm', { warning: preview.warning }))) return;
                     const d = await perform(() => API.dataRepair('queue', { planId: preview.planId }));
                     if (d) {
                       setMessage(d.hint);
@@ -376,10 +377,10 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                     }
                   },
                 },
-                '确认预览，安排修复',
+                translate('health.confirmArrange'),
               )
             : !preview.relocation && !(preview.candidates?.length || preview.choices?.length)
-              ? e('p', null, '没有找到可恢复的备份。')
+              ? e('p', null, translate('health.noBackups'))
               : null,
         )
       : null,
@@ -387,7 +388,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
       ? e(
           'div',
           { className: 'dss-actions' },
-          e('p', { style: { flexBasis: '100%' } }, '修复已安排。完全退出后执行；Web 端请退出后稍候再重新打开。'),
+          e('p', { style: { flexBasis: '100%' } }, translate('health.arranged')),
           e(
             'button',
             {
@@ -402,7 +403,7 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                 }
               },
             },
-            '取消修复安排',
+            translate('health.cancelArrange'),
           ),
           // Closing and reopening the app exists only on Windows Desktop. Everywhere else
           // the queued repair runs by itself once the person quits DSH.
@@ -414,12 +415,12 @@ function DataHealth({ busy, initialIssueKey, expanded = false, onVerified, onGro
                   className: 'dss-pill dss-primary',
                   disabled: busy || pending,
                   onClick: async () => {
-                    if (!window.confirm('现在关闭桌面应用，应用已确认的修复，再重新打开？请先结束当前对话。')) return;
+                    if (!window.confirm(translate('health.closeAndRepairConfirm'))) return;
                     const d = await perform(() => API.dataRepair('restart'));
                     if (d) setMessage(d.hint);
                   },
                 },
-                '关闭并修复（桌面端）',
+                translate('health.closeAndRepair'),
               )
             : null,
         )
@@ -474,9 +475,9 @@ function GroupingRepairOverlay() {
     'section',
     {
       className: 'dss-update dss-update-popup dss-grouping-notice',
-      'aria-label': '未分组会话修复',
+      'aria-label': translate('health.ungroupedAria'),
     },
-    e('h2', { role: 'status' }, '发现 ' + notice.count + ' 个未分组会话'),
+    e('h2', { role: 'status' }, translate('health.foundUngrouped', { count: notice.count })),
     error ? e('p', { className: 'dss-err', role: 'alert' }, error) : null,
     e(
       'div',
@@ -495,9 +496,9 @@ function GroupingRepairOverlay() {
             }
           },
         },
-        '去处理',
+        translate('health.goProcess'),
       ),
-      e('button', { type: 'button', className: 'dss-pill', onClick: dismiss }, '稍后处理'),
+      e('button', { type: 'button', className: 'dss-pill', onClick: dismiss }, translate('health.later')),
     ),
   );
 }
@@ -536,14 +537,16 @@ function SessionForkNotice({ count, onSelect }) {
     'details',
     {
       className: 'dss-conflict-notice',
-      'aria-label': '会话同步冲突',
+      'aria-label': translate('health.conflictAria'),
       open,
       onToggle: event => setOpen(event.currentTarget.open),
     },
-    e('summary', null, e('span', { role: 'status' }, count + '个冲突会话待处理')),
-    view?.loading ? e('p', { role: 'status' }, '正在读取…') : null,
-    view?.error ? e('div', { className: 'dss-err', role: 'alert' }, view.error, pill('重新读取', load)) : null,
-    view?.rows?.length === 0 ? e('p', { role: 'status' }, '没有待处理的会话冲突') : null,
+    e('summary', null, e('span', { role: 'status' }, translate('health.conflictPending', { count }))),
+    view?.loading ? e('p', { role: 'status' }, translate('health.reading')) : null,
+    view?.error
+      ? e('div', { className: 'dss-err', role: 'alert' }, view.error, pill(translate('health.reload'), load))
+      : null,
+    view?.rows?.length === 0 ? e('p', { role: 'status' }, translate('health.noConflicts')) : null,
     view?.rows?.length
       ? e(
           'div',
@@ -558,10 +561,10 @@ function SessionForkNotice({ count, onSelect }) {
                 {
                   type: 'button',
                   className: 'dss-pill',
-                  'aria-label': '查看冲突：' + recoveryFileInfo(record).name,
+                  'aria-label': translate('health.viewConflictAria', { name: recoveryFileInfo(record).name }),
                   onClick: () => onSelect({ ...record, sessionConflict: true }),
                 },
-                '查看冲突',
+                translate('health.viewConflict'),
               ),
             ),
           ),
@@ -592,14 +595,19 @@ function RecoveryCenter({ busy, lastSyncAt, revision, onChanged, embedded = fals
   useEffect(() => {
     load();
   }, [lastSyncAt, revision]);
-  if (records?.length === 0 && !error) return embedded ? e('p', { role: 'status' }, '暂无恢复记录。') : null;
+  if (records?.length === 0 && !error)
+    return embedded ? e('p', { role: 'status' }, translate('health.noRecovery')) : null;
   const newest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
   const history = (records?.filter(record => record.category === 'history') || []).sort(newest);
   const attention = (records?.filter(record => record.category !== 'history') || []).sort(newest);
   const status =
     records === null
-      ? '正在读取…'
-      : records.length + ' 条记录 · 待查看 ' + attention.length + ' 条 · 留存备份 ' + history.length + ' 条';
+      ? translate('health.reading')
+      : translate('health.recordsSummary', {
+          count: records.length,
+          attention: attention.length,
+          history: history.length,
+        });
   const list = (title, rows) =>
     rows.length
       ? [
@@ -624,13 +632,13 @@ function RecoveryCenter({ busy, lastSyncAt, revision, onChanged, embedded = fals
   return e(
     'div',
     { className: 'dss-stack' },
-    embedded ? null : e('h2', { className: 'dss-section-title' }, '找回同步前的内容（实验性）'),
+    embedded ? null : e('h2', { className: 'dss-section-title' }, translate('health.recoveryTitle')),
     error
       ? e(
           'div',
           { className: 'dss-err', role: 'alert' },
           error,
-          e('button', { type: 'button', className: 'dss-pill', onClick: load }, '重新读取'),
+          e('button', { type: 'button', className: 'dss-pill', onClick: load }, translate('health.reload')),
         )
       : e(
           'div',
@@ -640,10 +648,12 @@ function RecoveryCenter({ busy, lastSyncAt, revision, onChanged, embedded = fals
             ? e(
                 'button',
                 { type: 'button', className: 'dss-link', 'aria-expanded': open, onClick: () => setOpen(!open) },
-                open ? '收起' : '查看',
+                open ? translate('health.collapse') : translate('health.view'),
               )
             : null,
         ),
-    open ? e('div', null, ...list('待查看', attention), ...list('留存备份', history)) : null,
+    open
+      ? e('div', null, ...list(translate('health.attention'), attention), ...list(translate('health.history'), history))
+      : null,
   );
 }

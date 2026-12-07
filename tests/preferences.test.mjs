@@ -223,11 +223,11 @@ test('project locations are visible without expanding and save only the chosen l
   await tick();
   tree = h.render();
   assert.match(text(tree), /C:\/projects\/a/);
-  assert.ok(!all(tree).some(n => ['input', 'details'].includes(n.type)));
+  assert.ok(!all(tree).some(n => n.type === 'input' && n.props.type !== 'checkbox'));
   button(tree, '更改').props.onClick();
   tree = h.render();
   all(tree)
-    .find(n => n.type === 'input')
+    .find(n => n.type === 'input' && n.props.type !== 'checkbox')
     .props.onChange({ target: { value: 'D:/project-a' } });
   tree = h.render();
   const save = () => all(h.render()).find(n => n.type === 'button' && text(n) === '保存本机位置');
@@ -240,6 +240,34 @@ test('project locations are visible without expanding and save only the chosen l
   assert.deepEqual(calls[1].body, { workspaceId: 'project-a', localPath: 'D:/project-a' });
   assert.match(text(h.render()), /已保存本机位置/);
   assert.equal(button(h.render({ busy: true }), '更改').props.disabled, true);
+});
+
+test('project selection keeps new projects automatic and excludes only unchecked ones', async () => {
+  const calls = [];
+  const h = harness(
+    () =>
+      response({
+        ok: true,
+        workspaces: [
+          { id: 'project-a', title: '项目 A', localPath: 'C:/projects/a' },
+          { id: 'project-b', title: '项目 B', localPath: 'C:/projects/b' },
+        ],
+      }),
+    'WorkspaceLocations',
+  );
+  let tree = h.render({ excludedIds: ['project-b'], onSelectionChange: ids => calls.push(ids) });
+  await h.effects();
+  tree = h.render({ excludedIds: ['project-b'], onSelectionChange: ids => calls.push(ids) });
+  const picks = all(tree).filter(n => n.type === 'input' && n.props.type === 'checkbox');
+  assert.equal(picks.length, 2);
+  assert.deepEqual(
+    picks.map(n => n.props.checked),
+    [true, false],
+  );
+  picks[0].props.onChange({ target: { checked: false } });
+  assert.deepEqual([...calls[0]].sort(), ['project-a', 'project-b']);
+  const selectAll = all(tree).find(n => n.type === 'button' && text(n) === '全选');
+  assert.ok(selectAll);
 });
 
 test('data health scans only on demand and queues only the exact confirmed repair preview', async () => {

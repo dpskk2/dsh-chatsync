@@ -31,7 +31,7 @@ function ConnectionSettings({
     setError('');
     API.config()
       .then(d => {
-        if (!d || !d.ok || !d.config) throw new Error((d && d.error) || '无法读取仓库配置');
+        if (!d || !d.ok || !d.config) throw new Error((d && d.error) || translate('conn.readConfigError'));
         if (alive && !dirty.current) {
           original.current = d.config;
           const selected =
@@ -101,7 +101,7 @@ function ConnectionSettings({
     const address = showDefault ? '' : draft.trim();
     if (showDefault) setHelpTab('github');
     if (!showDefault && !address) {
-      setError('请输入私有仓库地址。');
+      setError(translate('conn.enterPrivate'));
       return;
     }
     const choice = {
@@ -117,13 +117,14 @@ function ConnectionSettings({
     try {
       if (manage && showDefault) {
         const checked = await API.saveConnection({ ...choice, validateOnly: true });
-        if (!checked?.ok || !checked.defaultOwner) throw new Error(checked?.error || '无法确认 GitHub 账号，请重试。');
+        if (!checked?.ok || !checked.defaultOwner)
+          throw new Error(checked?.error || translate('conn.confirmGithubError'));
         setGithubOwner(checked.defaultOwner);
       }
       const d = await API.saveConnection(setup ? { ...choice, validateOnly: true } : choice);
-      if (!d || !d.ok || !d.config) throw new Error((d && d.error) || '保存失败，请重试');
+      if (!d || !d.ok || !d.config) throw new Error((d && d.error) || translate('conn.saveError'));
       if (setup) {
-        if (!d.config.remote && !d.defaultOwner) throw new Error('无法确认默认仓库所属的 GitHub 账号，请重试。');
+        if (!d.config.remote && !d.defaultOwner) throw new Error(translate('conn.confirmDefaultOwner'));
         if (d.defaultOwner) setGithubOwner(d.defaultOwner);
         onSaved?.({ ...choice, remote: d.config.remote, config: d.config, hint: d.hint, defaultOwner: d.defaultOwner });
         return;
@@ -135,15 +136,15 @@ function ConnectionSettings({
       setManageDefault(false);
       setHelpTab(null);
       dirty.current = false;
-      setMessage(d.hint || (d.config.remote ? '已验证并保存同步仓库。' : '已选择 GitHub 仓库。'));
+      setMessage(d.hint || (d.config.remote ? translate('conn.verifiedSaved') : translate('conn.githubSelected')));
       if (!manage && !d.config.remote) {
         // The default backup connects on the first sync; check gh now so problems show immediately.
-        setMessage('已使用默认仓库，正在检查 GitHub 登录…');
+        setMessage(translate('conn.checkingGithubLogin'));
         const check = await API.checkConnection().catch(err => ({ ok: false, message: err.message || String(err) }));
         if (check?.ok) setMessage(check.message);
         else {
-          setMessage('已使用默认仓库。');
-          setError((check && check.message) || '无法检查 GitHub 登录，请稍后重试。');
+          setMessage(translate('conn.usingDefault'));
+          setError((check && check.message) || translate('conn.checkGithubError'));
         }
       }
       onSaved?.();
@@ -159,10 +160,9 @@ function ConnectionSettings({
   const addressTab = showForm ? repositoryHelpTab(draft) : null;
   const addressProvider = addressTab || (otherDraft ? 'other' : defaultHelpTab(config));
   const activeHelpTab = helpTab || addressProvider;
-  const autoRepoDescription =
-    '使用 GitHub 仓库时，自动创建或复用' +
-    (githubOwner ? ' ' + githubOwner + ' ' : '当前登录的 GitHub ') +
-    '账号下的 dsh-sync 私有仓库。';
+  const autoRepoDescription = translate('conn.defaultDescription', {
+    owner: githubOwner ? ' ' + githubOwner + ' ' : translate('conn.currentGithub'),
+  });
   const selectHelpTab = (id, focus = false) => {
     setHelpTab(id);
     if (focus && typeof document !== 'undefined')
@@ -179,16 +179,16 @@ function ConnectionSettings({
     manage
       ? null
       : setup
-        ? stepHeading(1, '设置同步仓库')
+        ? stepHeading(1, translate('conn.stepRepo'))
         : e(
             'div',
             { className: 'dss-storage-head dss-connection-heading' },
             e(
               'div',
               { className: 'dss-title-status' },
-              e('h2', { className: 'dss-section-title' }, '同步仓库'),
+              e('h2', { className: 'dss-section-title' }, translate('conn.title')),
               config?.remote && parsedLink
-                ? e('span', { className: 'dss-status-light', 'data-tone': 'blue' }, '已连接')
+                ? e('span', { className: 'dss-status-light', 'data-tone': 'blue' }, translate('conn.connected'))
                 : null,
             ),
             config?.remote
@@ -201,31 +201,31 @@ function ConnectionSettings({
                     disabled: saving || (busy && !showForm),
                     onClick: showForm ? cancel : onManage || (() => startEditing()),
                   },
-                  showForm ? '取消' : '更换同步仓库',
+                  showForm ? translate('conn.cancel') : translate('conn.changeRepo'),
                 )
               : null,
           ),
-    !config && !error ? e('div', { className: 'dss-desc' }, '正在读取连接设置…') : null,
+    !config && !error ? e('div', { className: 'dss-desc' }, translate('conn.reading')) : null,
     error ? e('div', { className: 'dss-err dss-form-error', role: 'alert' }, error) : null,
     !config && error
-      ? e('button', { type: 'button', className: 'dss-pill', onClick: () => setAttempt(attempt + 1) }, '重新读取')
+      ? e(
+          'button',
+          { type: 'button', className: 'dss-pill', onClick: () => setAttempt(attempt + 1) },
+          translate('conn.reload'),
+        )
       : null,
     config && !showForm && (setup || manage || !config.remote || !parsedLink)
       ? e(
           'div',
           null,
           setup && config.remote && parsedLink && !showDefault
-            ? e('span', { className: 'dss-status-light', 'data-tone': 'blue' }, '已选同步仓库')
+            ? e('span', { className: 'dss-status-light', 'data-tone': 'blue' }, translate('conn.selected'))
             : null,
           showDefault
             ? e('div', { className: 'dss-desc' }, autoRepoDescription)
             : parsedLink
               ? null
-              : e(
-                  'div',
-                  { className: 'dss-err', role: 'alert' },
-                  '现有地址不受支持，请更换为私有 Git 仓库的 HTTPS 或 SSH 地址。',
-                ),
+              : e('div', { className: 'dss-err', role: 'alert' }, translate('conn.unsupported')),
           e(
             'div',
             { className: 'dss-actions dss-connection-actions' },
@@ -233,19 +233,25 @@ function ConnectionSettings({
               ? e(
                   'button',
                   { type: 'submit', className: 'dss-pill', disabled: busy || saving },
-                  saving ? (setup ? '正在检查…' : '正在保存…') : '使用 GitHub 仓库',
+                  saving
+                    ? setup
+                      ? translate('conn.checking')
+                      : translate('conn.saving')
+                    : translate('conn.useGithub'),
                 )
               : null,
             setup || manage || !config.remote
-              ? pill(showDefault ? '使用其他仓库（实验性）' : '更换同步仓库', () => startEditing(showDefault), {
-                  disabled: busy || saving,
-                })
+              ? pill(
+                  showDefault ? translate('conn.useOtherExperimental') : translate('conn.changeRepo'),
+                  () => startEditing(showDefault),
+                  { disabled: busy || saving },
+                )
               : null,
             setup && parsedLink
               ? e(
                   'button',
                   { type: 'submit', className: 'dss-pill dss-primary', disabled: busy || saving },
-                  saving ? '正在检查…' : '继续选择内容',
+                  saving ? translate('conn.checking') : translate('conn.continueContent'),
                 )
               : null,
           ),
@@ -262,16 +268,14 @@ function ConnectionSettings({
           e(
             'label',
             { className: 'dss-field' },
-            '仓库地址',
+            translate('conn.address'),
             e('input', {
               className: 'dss-input',
               type: 'text',
               value: draft,
               required: true,
               placeholder:
-                addressProvider === 'github'
-                  ? '例如 https://github.com/用户名/dsh-sync.git'
-                  : '例如 https://gitee.com/用户名/dsh-sync.git',
+                addressProvider === 'github' ? translate('conn.exampleGithub') : translate('conn.exampleOther'),
               autoComplete: 'off',
               spellCheck: false,
               onChange: ev => {
@@ -290,17 +294,9 @@ function ConnectionSettings({
             e(
               'p',
               null,
-              !otherDraft && addressProvider === 'github'
-                ? '填写已有 GitHub 私有仓库的 HTTPS 或 SSH 克隆地址。已有 ChatSync 仓库可以直接用，新建仓库请保持为空。'
-                : '从 GitHub、Gitee、GitLab 等托管站的私有仓库复制 HTTPS 或 SSH 克隆地址。已有 ChatSync 仓库可以直接用，新建仓库请保持为空。',
+              !otherDraft && addressProvider === 'github' ? translate('conn.helpGithub') : translate('conn.helpOther'),
             ),
-            otherDraft || addressProvider !== 'github'
-              ? e(
-                  'p',
-                  null,
-                  'GitHub 以外的站点还需支持用 HTTPS 检查仓库是否私有。若使用 SSH，同一主机名和路径也要能通过 HTTPS 访问。',
-                )
-              : null,
+            otherDraft || addressProvider !== 'github' ? e('p', null, translate('conn.helpPrivateCheck')) : null,
           ),
           e(
             'div',
@@ -308,10 +304,16 @@ function ConnectionSettings({
             e(
               'button',
               { type: 'submit', className: 'dss-pill dss-primary' },
-              saving ? (setup ? '正在检查…' : '正在检查并保存…') : setup ? '验证并继续' : '保存仓库设置',
+              saving
+                ? setup
+                  ? translate('conn.checking')
+                  : translate('conn.checkingSaving')
+                : setup
+                  ? translate('conn.validateContinue')
+                  : translate('conn.saveRepo'),
             ),
-            manage ? pill('使用 GitHub 仓库', chooseDefault) : null,
-            !manage && (setup || !config.remote) ? pill('取消', cancel) : null,
+            manage ? pill(translate('conn.useGithub'), chooseDefault) : null,
+            !manage && (setup || !config.remote) ? pill(translate('conn.cancel'), cancel) : null,
           ),
         )
       : null,
@@ -319,8 +321,8 @@ function ConnectionSettings({
     setup || manage || showForm
       ? e(
           'section',
-          { className: 'dss-tip dss-login-help', 'aria-label': '登录帮助' },
-          e('h3', null, '登录帮助'),
+          { className: 'dss-tip dss-login-help', 'aria-label': translate('conn.loginHelpAria') },
+          e('h3', null, translate('conn.loginHelp')),
           loginHelpTabs(activeHelpTab, selectHelpTab),
           helpTabPanel(activeHelpTab),
         )
@@ -331,8 +333,8 @@ function ConnectionSettings({
 const HELP_TAB_ID = 'dss-login-help-tab-';
 const HELP_PANEL_ID = 'dss-login-help-panel';
 const HELP_TABS = [
-  { id: 'github', label: 'GitHub 仓库' },
-  { id: 'other', label: 'Gitee、GitLab 等其他托管站' },
+  { id: 'github', key: 'conn.tabGithub' },
+  { id: 'other', key: 'conn.tabOther' },
 ];
 /** The help tab for the repository in use: GitHub until another host is connected. */
 function defaultHelpTab(config) {
@@ -353,7 +355,7 @@ function loginHelpTabs(active, select) {
   };
   return e(
     'div',
-    { className: 'dss-help-tabs', role: 'tablist', 'aria-label': '仓库类型', onKeyDown },
+    { className: 'dss-help-tabs', role: 'tablist', 'aria-label': translate('conn.repoTypeAria'), onKeyDown },
     HELP_TABS.map(tab =>
       e(
         'button',
@@ -368,7 +370,7 @@ function loginHelpTabs(active, select) {
           tabIndex: tab.id === active ? 0 : -1,
           onClick: () => select(tab.id),
         },
-        tab.label,
+        translate(tab.key),
       ),
     ),
   );
@@ -391,15 +393,20 @@ function githubLoginDiagram() {
     {
       className: 'dss-gh-diagram dss-gh-term',
       role: 'img',
-      'aria-label':
-        '终端授权过程示意：1 粘贴命令并按 Enter；2 输入 Y 并按 Enter；3 一次性代码已自动复制；4 按 Enter 打开授权页；5 终端显示 Logged in as 你的用户名，授权完成',
+      'aria-label': translate('conn.terminalAlt'),
     },
     e('div', { className: 'dss-gh-bar' }, 'Windows PowerShell'),
-    row(1, ['PS C:\\Users\\你> gh auth login --hostname github.com --git-protocol https --web'], '粘贴命令，按 Enter'),
+    row(
+      1,
+      [
+        `PS C:\\Users\\${translate('conn.examplePathUser')}> gh auth login --hostname github.com --git-protocol https --web`,
+      ],
+      translate('conn.pasteCommand'),
+    ),
     row(
       null,
       [warn, ' Did you know that expiring tokens can be requested with --expiring? …'],
-      '提示信息，不用管',
+      translate('conn.ignoreMessage'),
       true,
     ),
     row(
@@ -409,12 +416,12 @@ function githubLoginDiagram() {
         ' Authenticate Git with your GitHub credentials? (Y/n) ',
         e('span', { className: 'dss-gh-you' }, 'Y'),
       ],
-      '输入 Y，按 Enter',
+      translate('conn.inputY'),
     ),
     row(
       3,
       [warn, ' One-time code (', e('span', { className: 'dss-gh-code' }, 'ABCD-1234'), ') copied to clipboard'],
-      '一次性代码，已经自动复制好了',
+      translate('conn.oneTimeCode'),
     ),
     row(
       4,
@@ -423,13 +430,14 @@ function githubLoginDiagram() {
         e('span', { className: 'dss-gh-you' }, 'Enter'),
         ' to open https://github.com/login/device in your browser...',
       ],
-      '再按一次 Enter，浏览器会打开授权页',
+      translate('conn.pressEnterBrowser'),
     ),
     row(null, [ok, ' Authentication complete.']),
-    row(5, [ok, ' Logged in as 你的用户名'], '看到这一行就完成了，回到这里点「立即同步」'),
+    row(5, [ok, ' Logged in as ' + translate('conn.exampleLogin')], translate('conn.loggedIn')),
   );
 }
-const GIT_DOWNLOAD = () => e('li', null, '安装 ', helpLink('Git', 'https://git-scm.com/downloads'));
+const GIT_DOWNLOAD = () =>
+  e('li', null, translate('conn.installPrefix'), helpLink('Git', 'https://git-scm.com/downloads'));
 function helpTabPanel(active) {
   let body;
   if (active === 'github')
@@ -438,19 +446,15 @@ function helpTabPanel(active) {
         'ol',
         { key: 'steps' },
         GIT_DOWNLOAD(),
-        e('li', null, '安装 ', helpLink('GitHub CLI', 'https://cli.github.com/')),
+        e('li', null, translate('conn.installPrefix'), helpLink('GitHub CLI', 'https://cli.github.com/')),
         e(
           'li',
           null,
-          '在“终端”运行',
+          translate('conn.runInTerminal'),
           e('code', { className: 'dss-command' }, 'gh auth login --hostname github.com --git-protocol https --web'),
-          e(
-            'strong',
-            { className: 'dss-gh-proxy' },
-            '如需通过代理访问 GitHub，请确保已通过环境变量为 GitHub CLI（gh）配置可用代理，或已启用能够代理 GitHub 流量的 TUN 模式',
-          ),
+          e('strong', { className: 'dss-gh-proxy' }, translate('conn.proxyNote')),
         ),
-        e('li', null, '根据指引完成授权。'),
+        e('li', null, translate('conn.followGuide')),
       ),
       e('div', { key: 'diagram' }, githubLoginDiagram()),
     ];
@@ -463,20 +467,20 @@ function helpTabPanel(active) {
         e(
           'li',
           null,
-          'HTTPS 地址：打开“终端”，运行（换成你的仓库地址）',
-          e('code', { className: 'dss-command' }, 'git ls-remote https://gitee.com/用户名/dsh-sync.git'),
-          '按 Git 的提示输入该站的账号和密码或访问令牌。',
+          translate('conn.httpsAddress'),
           e(
-            'div',
-            { className: 'dss-help-alt' },
-            '或 SSH 地址：为这台电脑生成 SSH 密钥，把公钥添加到托管站的「SSH 公钥」设置，再运行 git ls-remote 加仓库地址。',
+            'code',
+            { className: 'dss-command' },
+            'git ls-remote https://gitee.com/' + translate('conn.exampleRepoUser') + '/dsh-sync.git',
           ),
+          translate('conn.gitCredentials'),
+          e('div', { className: 'dss-help-alt' }, translate('conn.sshAddress')),
         ),
       ),
       e(
         'nav',
-        { key: 'links', className: 'dss-links', 'aria-label': '其他托管站帮助' },
-        helpLink('其他托管站说明', DOCS + 'configuration.md#其他-git-托管站'),
+        { key: 'links', className: 'dss-links', 'aria-label': translate('conn.otherHelpAria') },
+        helpLink(translate('conn.otherHelpLink'), DOCS + 'configuration.md#其他-git-托管站'),
       ),
     ];
   return e(
@@ -490,12 +494,29 @@ function helpTabPanel(active) {
     ...body,
   );
 }
-function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }) {
+function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt, excludedIds = [], onSelectionChange }) {
   const [workspaces, setWorkspaces] = useState(null);
   const [paths, setPaths] = useState({}),
     [pending, setPending] = useState(false),
     [message, setMessage] = useState('');
   const [editing, setEditing] = useState('');
+  const [excluded, setExcluded] = useState(() => new Set(excludedIds));
+  const excludedKey = (excludedIds || []).join('\0');
+  useEffect(() => {
+    setExcluded(new Set(excludedIds || []));
+  }, [excludedKey]);
+  const setProjectSynced = (id, sync) => {
+    const next = new Set(excluded);
+    if (sync) next.delete(id);
+    else next.add(id);
+    setExcluded(next);
+    onSelectionChange?.([...next]);
+  };
+  const setAllProjects = sync => {
+    const next = new Set(sync ? [] : (workspaces || []).map(ws => ws.id));
+    setExcluded(next);
+    onSelectionChange?.([...next]);
+  };
   const savingRef = useRef(false);
   const seenSync = useRef(lastSyncAt);
   const load = async () => {
@@ -528,39 +549,65 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
   const fields = e(
     'div',
     { className: 'dss-stack' },
-    pending ? e('p', { className: 'dss-desc', role: 'status' }, '正在读取…') : null,
-    workspaces?.length === 0 ? e('p', { className: 'dss-desc' }, '暂无项目。') : null,
+    pending ? e('p', { className: 'dss-desc', role: 'status' }, translate('loc.reading')) : null,
+    workspaces?.length === 0 ? e('p', { className: 'dss-desc' }, translate('loc.empty')) : null,
+    workspaces?.length
+      ? e(
+          'div',
+          { className: 'dss-rowline dss-project-selection-head' },
+          e('p', { className: 'dss-desc dss-rowtext' }, translate('loc.selectionHint')),
+          e(
+            'div',
+            { className: 'dss-workspace-location-buttons' },
+            pill(translate('loc.selectAll'), () => setAllProjects(true), { disabled: busy || pending }),
+            pill(translate('loc.uncheckAll'), () => setAllProjects(false), { disabled: busy || pending }),
+          ),
+        )
+      : null,
     (workspaces || []).map(ws => {
       const value = paths[ws.id] ?? ws.localPath ?? '';
-      const label = '项目「' + ws.title + '」';
+      const label = translate('loc.project', { title: ws.title });
+      const pick = e(
+        'label',
+        { className: 'dss-check dss-workspace-pick' },
+        e('input', {
+          type: 'checkbox',
+          'aria-label': translate('loc.includeProject', { title: ws.title }),
+          checked: !excluded.has(ws.id),
+          disabled: busy || pending || !onSelectionChange,
+          onChange: event => setProjectSynced(ws.id, event.target.checked),
+        }),
+        e('span', { className: 'dss-choice' }, label),
+      );
       if (ws.localPath && editing !== ws.id)
         return e(
           'div',
           { key: ws.id, className: 'dss-rowline dss-workspace-location-row' },
-          e('div', { className: 'dss-rowtext' }, label, e('span', { className: 'dss-desc' }, ws.localPath)),
+          e('div', { className: 'dss-rowtext' }, pick, e('span', { className: 'dss-desc' }, ws.localPath)),
           e(
             'button',
             {
               type: 'button',
               className: 'dss-pill',
               disabled: busy || pending,
-              'aria-label': '更改' + label + '的本机目录',
+              'aria-label': translate('loc.changeAria', { label }),
               onClick: () => {
                 setEditing(ws.id);
                 setPaths({});
                 setMessage('');
               },
             },
-            '更改',
+            translate('loc.change'),
           ),
         );
       return e(
         'div',
         { key: ws.id, className: 'dss-workspace-location-field' },
+        pick,
         e(
           'label',
           { className: 'dss-field' },
-          label + '的本机目录',
+          translate('loc.localDir', { label }),
           e('input', {
             className: 'dss-input',
             value,
@@ -571,7 +618,9 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
             },
           }),
         ),
-        ws.path && ws.path !== ws.localPath ? e('p', { className: 'dss-desc' }, '项目登记位置：' + ws.path) : null,
+        ws.path && ws.path !== ws.localPath
+          ? e('p', { className: 'dss-desc' }, translate('loc.registered', { path: ws.path }))
+          : null,
         e(
           'div',
           { className: 'dss-workspace-location-buttons' },
@@ -596,7 +645,7 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
                   setWorkspaces(previous => previous.map(item => (item.id === ws.id ? { ...item, localPath } : item)));
                   setPaths(previous => ({ ...previous, [ws.id]: localPath }));
                   setEditing('');
-                  setMessage(data.hint || '已保存本机位置。');
+                  setMessage(data.hint || translate('loc.saved'));
                 } catch (error) {
                   setMessage(error.message || String(error));
                 } finally {
@@ -605,11 +654,11 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
                 }
               },
             },
-            '保存本机位置',
+            translate('loc.save'),
           ),
           ws.localPath
             ? pill(
-                '取消',
+                translate('loc.cancel'),
                 () => {
                   setEditing('');
                   setPaths({});
@@ -623,13 +672,13 @@ function WorkspaceLocations({ busy, setup = false, onPendingChange, lastSyncAt }
     }),
     message ? e('p', { role: 'status', className: 'dss-desc' }, message) : null,
     workspaces === null && !pending
-      ? e('button', { type: 'button', className: 'dss-pill', onClick: load }, '重新读取')
+      ? e('button', { type: 'button', className: 'dss-pill', onClick: load }, translate('loc.reload'))
       : null,
   );
   return e(
     'section',
     { className: 'dss-span-all dss-workspace-locations' + (setup ? ' dss-setup-workspace-locations' : '') },
-    e('h3', { className: 'dss-subtitle', id: 'dss-workspace-locations-title' }, '项目文件保存位置（实验性）'),
+    e('h3', { className: 'dss-subtitle', id: 'dss-workspace-locations-title' }, translate('loc.title')),
     fields,
   );
 }
@@ -638,33 +687,33 @@ function syncScopeChoices(config) {
   return [
     {
       key: 'sessions',
-      label: '会话',
+      label: translate('scope.sessions'),
       checked: config.contentScope?.sessions !== false,
-      description: '对话记录与项目分组',
+      description: translate('scope.sessionsDesc'),
     },
     {
       key: 'attachments',
-      label: '聊天附件',
+      label: translate('scope.attachments'),
       checked: config.contentScope?.attachments !== false,
-      description: '上传到对话的图片、文件',
+      description: translate('scope.attachmentsDesc'),
     },
     {
       key: 'settings',
-      label: '设置',
+      label: translate('scope.settings'),
       checked: config.contentScope?.settings !== false,
-      description: '模型、界面与插件偏好',
+      description: translate('scope.settingsDesc'),
     },
     {
       key: 'syncInstructions',
-      label: '指令与技能（实验性）',
+      label: translate('scope.instructions'),
       checked: config.syncInstructions === true,
-      description: 'AGENTS.md 与 skills 文件夹',
+      description: translate('scope.instructionsDesc'),
     },
     {
       key: 'workspaceSync',
-      label: '项目文件',
+      label: translate('scope.workspace'),
       checked: config.workspaceSync !== false,
-      description: '项目文件夹中的文件',
+      description: translate('scope.workspaceDesc'),
     },
   ];
 }
@@ -707,7 +756,7 @@ function SyncPreferences({
     setError('');
     API.config()
       .then(d => {
-        if (!d?.ok || !d.config) throw new Error(d?.error || '无法读取同步偏好');
+        if (!d?.ok || !d.config) throw new Error(d?.error || translate('scope.errorRead'));
         if (alive) accept(d.config);
       })
       .catch(err => {
@@ -728,17 +777,19 @@ function SyncPreferences({
     setConfig({ ...previous, ...patch });
     try {
       const d = await API.saveConfig(patch);
-      if (!d?.ok || !d.config) throw new Error(d?.error || '无法确认保存结果');
+      if (!d?.ok || !d.config) throw new Error(d?.error || translate('scope.errorConfirm'));
       const actual = d.config;
       const overridden = Object.keys(patch).some(key =>
         key === 'contentScope'
           ? Object.keys(patch.contentScope).some(k => actual.contentScope?.[k] !== patch.contentScope[k])
           : key === 'automatic'
             ? (actual.automatic ?? actual.enabled !== false) !== patch.automatic
-            : actual[key] !== patch[key],
+            : key === 'workspaceSyncExcludeIds'
+              ? JSON.stringify(actual[key] || []) !== JSON.stringify(patch[key] || [])
+              : actual[key] !== patch[key],
       );
       accept(actual);
-      if (overridden) setMessage('受宿主配置限制，已显示实际值');
+      if (overridden) setMessage(translate('scope.overridden'));
       onChanged?.();
       return !overridden;
     } catch (err) {
@@ -751,7 +802,7 @@ function SyncPreferences({
       } catch {
         setConfig(previous);
         setUncertain(true);
-        setError('保存状态未知，请重新读取设置。');
+        setError(translate('scope.unknownSave'));
       }
       setSaveFailed(true);
       onChanged?.();
@@ -778,11 +829,17 @@ function SyncPreferences({
   return e(
     'div',
     { className: 'dss-sec dss-setting-card', id: 'dss-scope', tabIndex: -1 },
-    setup ? stepHeading(2, '选择同步内容') : e('h2', { className: 'dss-section-title' }, '同步设置'),
-    !config && !error ? e('div', { className: 'dss-desc' }, '正在读取偏好…') : null,
+    setup
+      ? stepHeading(2, translate('scope.step'))
+      : e('h2', { className: 'dss-section-title' }, translate('scope.title')),
+    !config && !error ? e('div', { className: 'dss-desc' }, translate('scope.reading')) : null,
     error ? e('div', { className: 'dss-err', role: 'alert' }, error) : null,
     (!config && error) || uncertain || (setup && saveFailed)
-      ? e('button', { type: 'button', className: 'dss-pill', onClick: () => setAttempt(attempt + 1) }, '重新读取')
+      ? e(
+          'button',
+          { type: 'button', className: 'dss-pill', onClick: () => setAttempt(attempt + 1) },
+          translate('scope.reload'),
+        )
       : null,
     config
       ? e(
@@ -798,7 +855,7 @@ function SyncPreferences({
               { key, className: 'dss-check' },
               e('input', {
                 type: 'checkbox',
-                'aria-label': key === 'syncInstructions' ? '指令与技能' : label,
+                'aria-label': key === 'syncInstructions' ? translate('scope.instructionsAria') : label,
                 checked,
                 'aria-describedby': key === 'workspaceSync' && checked ? 'dss-workspace-locations-title' : undefined,
                 onChange: event => setChoice(key, event.target.checked),
@@ -811,19 +868,21 @@ function SyncPreferences({
                 busy: busy || saving || uncertain,
                 setup,
                 lastSyncAt,
+                excludedIds: config.workspaceSyncExcludeIds || [],
+                onSelectionChange: ids => save({ workspaceSyncExcludeIds: ids }),
                 onPendingChange: setup ? setProjectLocationsPending : undefined,
               })
             : null,
           e(
             'div',
             { className: 'dss-rowline dss-subsection-heading dss-span-all' },
-            e('div', { className: 'dss-rowtext' }, e('h4', { className: 'dss-subtitle' }, '自动同步（实验性）')),
+            e('div', { className: 'dss-rowtext' }, e('h4', { className: 'dss-subtitle' }, translate('scope.auto'))),
             e(
               'button',
               {
                 type: 'button',
                 role: 'switch',
-                'aria-label': '自动同步',
+                'aria-label': translate('scope.autoAria'),
                 'aria-checked': automatic,
                 className: 'dss-switch' + (automatic ? ' dss-switch-on' : ''),
                 onClick: () => save({ automatic: !automatic }),
@@ -831,7 +890,7 @@ function SyncPreferences({
               e('span', { className: 'dss-switch-knob' }),
             ),
           ),
-          !automatic ? e('div', { className: 'dss-desc dss-span-all' }, '自动操作已暂停，仍可手动同步') : null,
+          !automatic ? e('div', { className: 'dss-desc dss-span-all' }, translate('scope.autoPaused')) : null,
           e(
             'div',
             { className: 'dss-auto-options dss-span-all' },
@@ -840,22 +899,22 @@ function SyncPreferences({
               { className: 'dss-check' },
               e('input', {
                 type: 'checkbox',
-                'aria-label': '启动时自动同步',
+                'aria-label': translate('scope.start'),
                 checked: config.autoPullOnStart !== false,
                 onChange: event => save({ autoPullOnStart: event.target.checked }),
               }),
-              e('span', { className: 'dss-choice' }, '启动时自动同步'),
+              e('span', { className: 'dss-choice' }, translate('scope.start')),
             ),
             e(
               'label',
               { className: 'dss-check' },
               e('input', {
                 type: 'checkbox',
-                'aria-label': '退出时自动同步',
+                'aria-label': translate('scope.exit'),
                 checked: config.autoPushOnExit !== false,
                 onChange: event => save({ autoPushOnExit: event.target.checked }),
               }),
-              e('span', { className: 'dss-choice' }, '退出时自动同步'),
+              e('span', { className: 'dss-choice' }, translate('scope.exit')),
             ),
           ),
           setup
@@ -880,12 +939,16 @@ function SyncPreferences({
                     if (await save(setupScope)) onSaved?.(confirmed.current);
                   },
                 },
-                '继续',
+                translate('scope.continue'),
               )
             : null,
         )
       : null,
-    e('div', { className: 'dss-save-state', role: 'status', 'aria-live': 'polite' }, saving ? '正在保存…' : message),
+    e(
+      'div',
+      { className: 'dss-save-state', role: 'status', 'aria-live': 'polite' },
+      saving ? translate('scope.saving') : message,
+    ),
   );
 }
 

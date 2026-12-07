@@ -11,6 +11,7 @@ function fmtBytes(b) {
 /* 把上次结果(含错误明细)渲染成一段可排障的文本 */
 function lastDetailText(lastDetail) {
   if (!lastDetail) return '';
+  const t = (key, params) => translate(key, params);
   const lines = [];
   for (const report of lastDetail.privacyReports?.length
     ? lastDetail.privacyReports
@@ -18,89 +19,109 @@ function lastDetailText(lastDetail) {
       ? [lastDetail.privacy]
       : [])
     for (const finding of report.findings || [])
-      lines.push('可能含密钥（已上传）: ' + finding.file + ' · ' + finding.reasons.join('、'));
+      lines.push(
+        t('detail.privacy', {
+          file: finding.file,
+          reasons: (finding.reasons || []).join(t('detail.listSeparator')),
+        }),
+      );
   for (const item of lastDetail.skippedLarge || [])
-    lines.push('未同步（' + (item.reason || '超过 ' + item.limit) + '）: ' + item.file + ' · ' + fmtBytes(item.size));
-  if (lastDetail.durationMs != null) lines.push('耗时: ' + (lastDetail.durationMs / 1000).toFixed(1) + 's');
+    lines.push(
+      t('detail.skippedLarge', {
+        reason: item.reason || t('detail.overLimit', { limit: item.limit }),
+        file: item.file,
+        size: fmtBytes(item.size),
+      }),
+    );
+  if (lastDetail.durationMs != null)
+    lines.push(t('detail.duration', { seconds: (lastDetail.durationMs / 1000).toFixed(1) }));
   const transfers = lastDetail.transfers || [];
   for (const [op, label] of [
-    ['push', '上传'],
-    ['fetch', '下载'],
+    ['push', t('transfer.push')],
+    ['fetch', t('transfer.fetch')],
   ]) {
     const bytes = transfers
       .filter(t => (op === 'push' ? t.op === 'push' : t.op !== 'push'))
       .reduce((sum, t) => sum + (t.size || 0), 0);
     if (bytes) lines.push(label + ': ' + fmtBytes(bytes));
   }
-  if (lastDetail.repoSize != null) lines.push('本机同步副本（含历史）: ' + fmtBytes(lastDetail.repoSize));
-  if (lastDetail.skipped) lines.push('跳过: ' + lastDetail.skipped);
+  if (lastDetail.repoSize != null) lines.push(t('detail.repoSize', { size: fmtBytes(lastDetail.repoSize) }));
+  if (lastDetail.skipped) lines.push(t('detail.skipped', { text: lastDetail.skipped }));
   for (const w of lastDetail.sessionWarnings || [])
     lines.push(
-      '会话未混合合并: ' +
-        w.path +
-        '；当前保留' +
-        (w.kept === 'remote' ? '云端' : '本机') +
-        '；本机原件 ' +
-        w.localHead +
-        '；云端原件 ' +
-        w.remoteHead,
+      t('detail.sessionUnmerged', {
+        path: w.path,
+        side: translate(w.kept === 'remote' ? 'detail.sessionSideRemote' : 'detail.sessionSideLocal'),
+        local: w.localHead,
+        remote: w.remoteHead,
+      }),
     );
-  for (const w of lastDetail.sessionDeferred || []) lines.push('会话等待应用: ' + w.hint + '；' + w.file);
+  for (const w of lastDetail.sessionDeferred || [])
+    lines.push(t('detail.sessionDeferred', { hint: w.hint, file: w.file }));
   for (const warning of lastDetail.scopeWarnings || []) lines.push(warning);
   if (lastDetail.settingsPause) lines.push(lastDetail.settingsPause);
   if (lastDetail.settingsVersionReset)
     lines.push(
-      '已清除 DSH ' +
-        lastDetail.settingsVersionReset.from +
-        ' 的设置版本记录，设置恢复同步；原设置另存为 ' +
-        lastDetail.settingsVersionReset.backups +
-        ' 份恢复记录。',
+      t('detail.settingsReset', {
+        from: lastDetail.settingsVersionReset.from,
+        backups: lastDetail.settingsVersionReset.backups,
+      }),
     );
   if (lastDetail.backupBranch)
     lines.push(
-      '备份分支: ' +
-        lastDetail.backupBranch +
-        (lastDetail.backupPushed === true ? '（已上传）' : '（仅在本机，上传失败）'),
+      t('detail.backupBranch', { branch: lastDetail.backupBranch }) +
+        (lastDetail.backupPushed === true ? t('detail.backupUploaded') : t('detail.backupUploadFailed')),
     );
   if (lastDetail.failure) {
-    lines.push('会话与设置同步失败（' + lastDetail.failure.title + '）: ' + lastDetail.failure.reason);
-    for (const line of lastDetail.failure.detail || []) lines.push('  Git: ' + line);
+    lines.push(t('detail.failure', { title: lastDetail.failure.title, reason: lastDetail.failure.reason }));
+    for (const line of lastDetail.failure.detail || []) lines.push(t('detail.gitLine', { line }));
   } else if (lastDetail.error)
     lines.push(
-      (lastDetail.dataVerificationPending || lastDetail.dataRepairQueued ? '待处理: ' : '会话与设置同步失败: ') +
-        lastDetail.error,
+      t(lastDetail.dataVerificationPending || lastDetail.dataRepairQueued ? 'detail.pending' : 'detail.failed', {
+        error: lastDetail.error,
+      }),
     );
   if (lastDetail.workspaces) {
     const w = lastDetail.workspaces;
     for (const project of w.created || [])
-      lines.push('已创建项目「' + (project.title || project.id) + '」：' + project.path);
+      lines.push(t('detail.createdProject', { title: project.title || project.id, path: project.path }));
     for (const b of w.backups || [])
-      lines.push('工作区 ' + b.id + ' 备份分支: ' + b.branch + (b.pushed ? '（已上传）' : '（仅在本机，上传失败）'));
+      lines.push(
+        t('detail.workspaceBackup', {
+          id: b.id,
+          branch: b.branch,
+          status: b.pushed ? t('detail.backupUploaded') : t('detail.backupUploadFailed'),
+        }),
+      );
     if (w.total)
       lines.push(
-        '工作区: 共 ' +
-          w.total +
-          ',已同步 ' +
-          (w.synced || 0) +
-          ',推送 ' +
-          (w.pushed || 0) +
-          ',拉取 ' +
-          (w.pulled || 0) +
-          (w.skipped ? ',跳过 ' + w.skipped : ''),
+        t('detail.workspaceTotals', {
+          total: w.total,
+          synced: w.synced || 0,
+          pushed: w.pushed || 0,
+          pulled: w.pulled || 0,
+          skipped: w.skipped ? t('detail.workspaceSkipped', { count: w.skipped }) : '',
+        }),
       );
     if (w.errors && w.errors.length) {
-      lines.push('工作区失败(' + w.errors.length + '):');
-      for (const err of w.errors) lines.push('  - ' + (err.title || err.id || '?') + ': ' + (err.error || '未知错误'));
+      lines.push(t('detail.workspaceFailed', { count: w.errors.length }));
+      for (const err of w.errors)
+        lines.push(
+          t('detail.workspaceError', {
+            title: err.title || err.id || '?',
+            error: err.error || t('detail.unknownError'),
+          }),
+        );
     }
   }
   if (lastDetail.conflictCopies && lastDetail.conflictCopies.length) {
-    lines.push('遗留冲突副本(' + lastDetail.conflictCopies.length + ') 待清理:');
+    lines.push(t('detail.conflictCopies', { count: lastDetail.conflictCopies.length }));
     for (const c of lastDetail.conflictCopies) {
       lines.push(
         '  - ' +
-          (c.kind === 'ws' ? '[工作区' + (c.id || '?') + '] ' : '') +
+          (c.kind === 'ws' ? t('detail.conflictWorkspace', { id: c.id || '?' }) : '') +
           c.path +
-          (c.copy ? '\n      云端版本: ' + c.copy : ''),
+          (c.copy ? '\n      ' + t('detail.conflictCloudVersion', { copy: c.copy }) : ''),
       );
     }
   }

@@ -8,7 +8,7 @@ function publishPreferences(patch) {
   for (const listener of preferenceListeners) listener(pluginPreferences);
 }
 function acceptPreferences(data) {
-  if (!data?.ok || !data.config) throw new Error(data?.error || '无法读取插件设置');
+  if (!data?.ok || !data.config) throw new Error(data?.error || translate('error.readPrefs'));
   if (pluginPreferences.config?.autoCheckUpdates !== data.config.autoCheckUpdates) updateRequest = null;
   sidebarBinding?.(data.config.showSidebarSync !== false);
   publishPreferences({ config: data.config });
@@ -20,7 +20,7 @@ function loadPluginPreferences() {
     .then(acceptPreferences)
     .catch(error => {
       if (!pluginPreferences.config) sidebarBinding?.(true);
-      publishPreferences({ error: error.message || '无法读取插件设置' });
+      publishPreferences({ error: error.message || translate('error.readPrefs') });
     })
     .finally(() => {
       preferenceLoad = null;
@@ -48,13 +48,14 @@ async function togglePluginPreference(key) {
   try {
     const data = await API.saveConfig({ [key]: next });
     acceptPreferences(data);
-    if (pluginPreferenceEnabled(data.config, key) !== next) publishPreferences({ error: '宿主配置固定了此选项。' });
+    if (pluginPreferenceEnabled(data.config, key) !== next)
+      publishPreferences({ error: translate('error.pinnedPref') });
   } catch (error) {
     try {
       acceptPreferences(await API.config());
-      publishPreferences({ error: error.message || '保存失败，请重试' });
+      publishPreferences({ error: error.message || translate('error.savePref') });
     } catch {
-      publishPreferences({ config: null, error: '保存状态未知，请重新读取。' });
+      publishPreferences({ config: null, error: translate('error.unknownPref') });
     }
   } finally {
     publishPreferences({ saving: false });
@@ -71,9 +72,9 @@ function PluginPreferences({ view } = {}) {
     'div',
     { className: 'dss-plugin-prefs' },
     ...[
-      ['showSidebarSync', '侧边栏显示同步', '关闭后仍可从「设置 → 同步」打开。'],
-      ['automatic', '自动同步', '按同步设置中的选项，在启动或退出 DSH 时自动同步。关闭后仍可手动同步。'],
-      ['autoCheckUpdates', '自动检查更新', '检查 ChatSync 的新版本并显示更新提醒。'],
+      ['showSidebarSync', translate('prefs.sidebar'), translate('prefs.sidebarDesc')],
+      ['automatic', translate('prefs.auto'), translate('prefs.autoDesc')],
+      ['autoCheckUpdates', translate('prefs.updates'), translate('prefs.updatesDesc')],
     ].map(([key, label, description]) => {
       const checked = Boolean(config && pluginPreferenceEnabled(config, key));
       const descriptionId = 'dss-plugin-preference-' + key;
@@ -98,13 +99,17 @@ function PluginPreferences({ view } = {}) {
       );
     }),
     error ? e('p', { role: 'alert', className: 'dss-err' }, error) : null,
-    !config && error ? pill('重新读取', loadPluginPreferences) : null,
+    !config && error ? pill(translate('prefs.reload'), loadPluginPreferences) : null,
   );
 }
 
 function SidebarSyncIcon(props = {}) {
   const { busy, progress, status } = useSync();
-  const title = busy ? progress?.label || '同步中…' : status?.lastOk === false ? '同步需要处理，点击查看' : '打开同步';
+  const title = busy
+    ? progress?.label || translate('nav.running')
+    : status?.lastOk === false
+      ? translate('nav.attention')
+      : translate('nav.open');
   return e(
     'span',
     { className: 'dss-nav-progress', title, 'aria-label': title },
@@ -135,10 +140,9 @@ function SessionConflictPage() {
           onRestored: refresh,
           onPreviewClosed: close,
         })
-      : e(SyncPageHeading, { title: '会话同步冲突' }),
+      : e(SyncPageHeading, { title: translate('nav.syncConflict') }),
   );
 }
-const syncBackupTitle = '历史冲突会话备份';
 function usePageStart() {
   const root = useRef(null);
   useLayoutEffect(() => {
@@ -169,14 +173,14 @@ function SyncPageHeading({ title }) {
     'header',
     { className: 'dss-page-heading' },
     e('h1', null, title),
-    pill('返回同步', () => repairNavigation.selectPanel('dsh-sync')),
+    pill(translate('action.backToSync'), () => repairNavigation.selectPanel('dsh-sync')),
   );
 }
 function ConnectionPage() {
   const { busy, status } = useSync();
   return e(
     ManagementPage,
-    { title: '更换同步仓库' },
+    { title: translate('conn.changeRepo') },
     e(ConnectionSettings, { manage: true, busy, remote: status?.remote, branch: status?.branch }),
   );
 }
@@ -212,10 +216,11 @@ function SyncBackupPage() {
       const preview = await API.localStorage('preview', { recoveryId: selection.id });
       if (!preview.ok) throw new Error(preview.error);
       const result = await API.localStorage('apply', { token: preview.token, confirm: true });
-      if (!result.ok) throw new Error(result.error || result.results?.find(item => !item.ok)?.error || '删除失败');
+      if (!result.ok)
+        throw new Error(result.error || result.results?.find(item => !item.ok)?.error || translate('error.delete'));
       setSelection(null);
       await load();
-      setStatus('已删除备份。');
+      setStatus(translate('backup.deleted'));
     } catch (error) {
       setError(error.message || String(error));
     } finally {
@@ -234,13 +239,13 @@ function SyncBackupPage() {
   const projects = Map.groupBy(matches, record => (record.conflictResolution ? record.projectTitle || '' : ''));
   return e(
     ManagementPage,
-    { className: 'dss-sync-backups', title: syncBackupTitle },
+    { className: 'dss-sync-backups', title: translate('section.backups.title') },
     e(
       'div',
-      { className: 'dss-help-tabs', role: 'group', 'aria-label': '备份类型' },
+      { className: 'dss-help-tabs', role: 'group', 'aria-label': translate('backup.typeAria') },
       ...[
-        ['conflicts', '冲突会话'],
-        ['settings', '设置'],
+        ['conflicts', translate('backup.tabConflicts')],
+        ['settings', translate('backup.tabSettings')],
       ].map(([id, title]) =>
         e(
           'button',
@@ -262,29 +267,31 @@ function SyncBackupPage() {
       className: 'dss-input',
       value: query,
       type: 'search',
-      'aria-label': '搜索备份',
-      placeholder: section === 'conflicts' ? '搜索项目或会话' : '搜索设置文件',
+      'aria-label': translate('backup.searchAria'),
+      placeholder: section === 'conflicts' ? translate('backup.searchProject') : translate('backup.searchSettings'),
       onChange: event => setQuery(event.target.value),
     }),
     status ? e('p', { role: 'status' }, status) : null,
-    error && !selection ? e('p', { role: 'alert', className: 'dss-err' }, error, ' ', pill('重新读取', load)) : null,
+    error && !selection
+      ? e('p', { role: 'alert', className: 'dss-err' }, error, ' ', pill(translate('backup.reload'), load))
+      : null,
     !records && !error
-      ? e('p', { role: 'status' }, '正在读取…')
+      ? e('p', { role: 'status' }, translate('backup.reading'))
       : records && !matches.length
-        ? e('p', { role: 'status' }, query.trim() ? '没有匹配的备份。' : '暂无备份。')
+        ? e('p', { role: 'status' }, query.trim() ? translate('backup.noMatch') : translate('backup.empty'))
         : null,
     ...Array.from(projects, ([project, rows]) =>
       e(
         'section',
         { key: project },
-        project ? e('h2', { className: 'dss-subtitle' }, '项目「' + project + '」') : null,
+        project ? e('h2', { className: 'dss-subtitle' }, translate('backup.project', { title: project })) : null,
         ...rows.map(record =>
           e(
             'div',
             { className: 'dss-backup-record', key: record.id },
             e(RecoveryItem, { record, onRestored: load, readOnly: true }),
             pill(
-              '删除备份',
+              translate('backup.delete'),
               () => {
                 setError('');
                 setStatus('');
@@ -300,7 +307,7 @@ function SyncBackupPage() {
       ? e(
           Modal,
           {
-            title: '永久删除本机备份？',
+            title: translate('backup.deleteTitle'),
             onClose: () => {
               if (!busy) {
                 setSelection(null);
@@ -315,14 +322,17 @@ function SyncBackupPage() {
           dialogActions(
             '',
             pill(
-              '取消',
+              translate('backup.cancel'),
               () => {
                 setSelection(null);
                 setError('');
               },
               { disabled: busy },
             ),
-            pill(busy ? '正在删除…' : '永久删除', remove, { kind: 'danger', disabled: busy }),
+            pill(busy ? translate('backup.deleting') : translate('backup.deleteForever'), remove, {
+              kind: 'danger',
+              disabled: busy,
+            }),
           ),
         )
       : null,
@@ -333,7 +343,7 @@ let repairNavigation = null,
   repairRequest = { mode: 'all', sequence: 0 };
 const repairListeners = new Set();
 function openRepairPage(request = {}) {
-  if (!repairNavigation) throw new Error('处理页面尚未就绪，请稍后重试');
+  if (!repairNavigation) throw new Error(translate('repair.notReady'));
   repairRequest = { ...request, sequence: repairRequest.sequence + 1 };
   repairNavigation.selectPanel('dsh-sync-repair');
   for (const listener of repairListeners) listener(repairRequest);
@@ -354,13 +364,15 @@ function RepairPage() {
       className: 'dss-panel dss-management-panel',
       ref: root,
       tabIndex: -1,
-      'aria-label': grouping ? '处理未分组会话' : '修复会话问题（实验性）',
+      'aria-label': grouping ? translate('repair.groupingAria') : translate('repair.titleAria'),
     },
     e(
       'div',
       { className: 'dss-wrap' },
       e('style', null, STYLE),
-      e(SyncPageHeading, { title: grouping ? '处理未分组会话' : '修复会话问题（实验性）' }),
+      e(SyncPageHeading, {
+        title: grouping ? translate('repair.groupingTitle') : translate('repair.title'),
+      }),
       e(DataHealth, {
         key: request.sequence,
         expanded: true,
@@ -378,18 +390,21 @@ function recoveryFileInfo(record) {
   if (typeof record.sessionTitle === 'string')
     return {
       name:
-        '会话「' +
-        (record.sessionTitle || '未命名') +
-        '」' +
-        (/^storages\/session_projcache\//.test(file) ? '的列表信息' : ''),
+        translate('repair.sessionLabel', {
+          title: record.sessionTitle || translate('repair.unnamed'),
+        }) + (/^storages\/session_projcache\//.test(file) ? translate('repair.cacheSuffix') : ''),
       location: '',
     };
   const project = record.kind === 'ws' || record.kind === 'restore-backup';
   const title =
     record.guide?.title ||
-    (/^storages\/sync-meta\/.+\.vmap\.json$/.test(file) ? '同步内部账本' : project ? '项目文件' : '用途待确认');
+    (/^storages\/sync-meta\/.+\.vmap\.json$/.test(file)
+      ? translate('repair.ledger')
+      : project
+        ? translate('repair.projectFile')
+        : translate('repair.unknownPurpose'));
   return {
-    name: file.split('/').pop() + '（' + title + '）',
-    location: '文件地址：' + (project ? file : '.dsh/' + file),
+    name: translate('repair.fileName', { name: file.split('/').pop(), title }),
+    location: translate('repair.location', { path: project ? file : '.dsh/' + file }),
   };
 }

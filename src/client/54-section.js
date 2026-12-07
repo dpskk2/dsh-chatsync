@@ -449,6 +449,11 @@ function Section(props) {
                 versionReset.error ? e('div', { className: 'dss-err', role: 'alert' }, versionReset.error) : null,
               )
             : null,
+          e(GenerationConflictPanel, {
+            busy: busy || settingsPending,
+            revision: status?.lastSyncAt || 0,
+            onChanged: refresh,
+          }),
           status?.lastOk === false
             ? e(SyncIssues, { issues: status.lastDetail?.issues, detail: status.lastDetail })
             : null,
@@ -474,6 +479,13 @@ function Section(props) {
               )
             : null,
         )
+      : null,
+    currentPage === 'sync'
+      ? e(WorkspaceNameConflictButton, {
+          busy: busy || settingsPending,
+          revision: status?.lastSyncAt || 0,
+          onChanged: refresh,
+        })
       : null,
     currentPage === 'sync'
       ? e(

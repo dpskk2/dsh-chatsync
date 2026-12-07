@@ -24,3 +24,15 @@ test('a deferred sync is never summarized as current', () => {
 test('a deferred sync with an error reports the failure', () => {
   assert.equal(summarize({ deferred: true, error: 'network' }), '未完成: network');
 });
+
+test('nested projects are reported as covered by the outermost project', () => {
+  const result = {
+    workspaces: {
+      total: 2,
+      synced: 1,
+      covered: [{ title: '内层', ownerTitle: '外层' }],
+    },
+  };
+  assert.match(summarize(result), /1 个嵌套项目的文件由上层项目同步/);
+  assert.equal(lastDetail(result).workspaces.covered[0].ownerTitle, '外层');
+});

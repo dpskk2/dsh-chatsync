@@ -138,7 +138,8 @@ test('saving a project location checks its directory without creating it or repl
   assert.match((await save(file)).error, /路径指向文件/);
   assert.match((await save(path.join(file, 'nested'))).error, /文件，请选择项目文件夹/);
   assert.match((await save(path.join(dataHome, 'nested'))).error, /DSH 数据目录重叠/);
-  assert.match((await save(path.join(other, 'nested'))).error, /其他项目/);
+  assert.match((await save(other)).error, /其他项目/);
+  assert.equal((await save(path.join(other, 'nested'))).ok, true);
   const saved = await save(expected);
   assert.equal(saved.ok, true);
   assert.equal(saved.localPath, expected);

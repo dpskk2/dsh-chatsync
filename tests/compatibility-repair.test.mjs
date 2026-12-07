@@ -61,7 +61,7 @@ test('BOM settings preserve every choice; damaged settings never bootstrap or ov
   }
 });
 
-test('identical, nested and junction-aliased workspace targets stop before any project Git operation', async t => {
+test('identical workspace targets stop before any project Git operation', async t => {
   const home = setup(t),
     engine = new SyncEngine(home, { autoRepo: false, workspaceBase: path.join(home, 'mapped') });
   engine.workspaces = () => [
@@ -69,14 +69,39 @@ test('identical, nested and junction-aliased workspace targets stop before any p
     { id: 'b', path: 'D:/two/project' },
   ];
   engine.syncWorkspace = async () => assert.fail('must not touch any project');
-  assert.equal((await engine.syncAllWorkspaces(engine.loadConfig(), 'test', {})).errors.length, 2);
+  const same = await engine.syncAllWorkspaces(engine.loadConfig(), 'test', {});
+  assert.equal(same.errors.length, 2);
+  assert.equal(same.synced, 0);
+});
+
+test('a nested project keeps its sessions while its files belong to the outermost project', async t => {
+  const home = setup(t),
+    engine = new SyncEngine(home, { autoRepo: false });
   const root = path.join(home, 'target');
   fs.mkdirSync(root);
   const alias = path.join(home, 'alias');
   fs.symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
-  engine.workspaceRealPathOf = ws =>
-    ws.id === 'a' ? path.join(root, 'missing') : path.join(alias, 'missing', 'nested');
-  assert.equal((await engine.syncAllWorkspaces(engine.loadConfig(), 'test', {})).errors.length, 2);
+  engine.workspaces = () => [
+    { id: 'outer', title: '外层', path: path.join(root, 'missing') },
+    { id: 'inner', title: '内层', path: path.join(alias, 'missing', 'nested') },
+    { id: 'aside', title: '旁边', path: path.join(home, 'aside') },
+  ];
+  const synced = [];
+  engine.syncWorkspace = async (ws, _cfg, _reason, opts) => {
+    synced.push({ id: ws.id, includeNestedRoots: opts.includeNestedRoots });
+    return { id: ws.id };
+  };
+  const result = await engine.syncAllWorkspaces(engine.loadConfig(), 'test', {});
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(
+    synced.map(item => item.id),
+    ['outer', 'aside'],
+  );
+  assert.equal(result.covered.length, 1);
+  assert.equal(result.covered[0].id, 'inner');
+  assert.equal(result.covered[0].ownerId, 'outer');
+  assert.match(result.covered[0].note, /外层/);
+  assert.equal(synced.find(item => item.id === 'outer').includeNestedRoots.length, 1);
 });
 
 test('large valid session histories are fully scanned, including compressed suffix secrets', async t => {
